@@ -1,0 +1,80 @@
+/** arXiv URL parsing and metadata fetching. */
+
+// Matches bare IDs like 2301.07041, 2301.07041v2, hep-th/0501001
+const ARXIV_ID_RE = /(?:arxiv\.org\/(?:abs|pdf)\/|^)([a-z-]+\/\d+|\d{4}\.\d{4,5})(v\d+)?/i
+
+export function parseArxivId(input: string): string | null {
+  const trimmed = input.trim()
+  const m = trimmed.match(ARXIV_ID_RE)
+  if (!m) return null
+  // Return without version suffix so we always point to the latest
+  return m[1]
+}
+
+export interface ArxivPaper {
+  arxivId: string
+  title: string
+  authors: string[]
+  abstract: string
+  url: string
+  publishedAt: string | null
+}
+
+export async function fetchArxivMetadata(arxivId: string): Promise<ArxivPaper> {
+  const apiUrl = `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`
+  const res = await fetch(apiUrl, {
+    headers: {
+      'User-Agent': process.env.ARXIV_USER_AGENT ?? 'PaperTrail/0.1.0',
+    },
+    // Cache on server for 1 hour — metadata is stable
+    next: { revalidate: 3600 },
+  })
+
+  if (!res.ok) {
+    throw new Error(`arXiv API responded with ${res.status}`)
+  }
+
+  const xml = await res.text()
+  return parseArxivAtom(xml, arxivId)
+}
+
+function getTagContent(xml: string, tag: string): string {
+  const m = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`))
+  return m ? m[1].trim() : ''
+}
+
+function parseArxivAtom(xml: string, arxivId: string): ArxivPaper {
+  // arXiv Atom feeds contain one <entry> per result
+  const entryMatch = xml.match(/<entry>([\s\S]*?)<\/entry>/)
+  if (!entryMatch) {
+    throw new Error('No paper found for this arXiv ID')
+  }
+  const entry = entryMatch[1]
+
+  // Title — first <title> in the entry (skip the feed-level one)
+  const title = getTagContent(entry, 'title').replace(/\s+/g, ' ')
+
+  // Abstract
+  const abstract = getTagContent(entry, 'summary').replace(/\s+/g, ' ')
+
+  // Published date
+  const publishedRaw = getTagContent(entry, 'published')
+  const publishedAt = publishedRaw || null
+
+  // Authors: all <author><name>…</name></author>
+  const authors: string[] = []
+  const authorRe = /<author>\s*<name>([\s\S]*?)<\/name>/g
+  let match: RegExpExecArray | null
+  while ((match = authorRe.exec(entry)) !== null) {
+    authors.push(match[1].trim())
+  }
+
+  return {
+    arxivId,
+    title,
+    authors,
+    abstract,
+    url: `https://arxiv.org/abs/${arxivId}`,
+    publishedAt,
+  }
+}

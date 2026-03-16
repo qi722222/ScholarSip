@@ -1,0 +1,40 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: papertrail
+      POSTGRES_PASSWORD: papertrail
+      POSTGRES_DB: papertrail
+    ports:
+      - '5432:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://papertrail:papertrail@db:5432/papertrail?schema=public
+    ports:
+      - '3000:3000'
+    depends_on:
+      - db
+      - recommender
+
+  recommender:
+    build:
+      context: ./apps/recommender
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - '8000:8000'
+    environment:
+      RECOMMENDER_API_KEY: ${RECOMMENDER_API_KEY}
+
+volumes:
+  db_data:
