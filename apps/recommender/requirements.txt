@@ -14,4 +14,5 @@ scikit-learn==1.5.2
 numpy==2.1.1
 
 # ─── Optional: semantic ranking (large dependency — ~1 GB with PyTorch)
+# To enable, uncomment the line below and set USE_TRANSFORMERS=true in your environment.
 # sentence-transformers==3.1.1

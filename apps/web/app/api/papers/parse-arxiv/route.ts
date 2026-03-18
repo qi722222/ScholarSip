@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { parseArxivId, fetchArxivMetadata } from '@/lib/arxiv'
+import { rateLimit } from '@/lib/rate-limit'
 
 export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+  // 10 requests per minute per user
+  const rl = rateLimit(`parse-arxiv:${session.user.id}`, 10, 60_000)
+  if (!rl.success) {
+    return NextResponse.json(
+      { error: 'Too many requests, please slow down' },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(Math.ceil((rl.resetAt - Date.now()) / 1000)) },
+      }
+    )
+  }
 
   let body: unknown
   try {

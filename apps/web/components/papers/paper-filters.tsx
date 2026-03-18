@@ -5,7 +5,7 @@ import { Search, X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import type { ReadingStatus } from '@prisma/client'
+import type { ReadingStatus } from '@/lib/papers'
 
 const STATUS_OPTIONS: { value: ReadingStatus | 'ALL'; label: string }[] = [
   { value: 'ALL', label: '全部' },

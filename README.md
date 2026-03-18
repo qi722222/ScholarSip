@@ -38,16 +38,20 @@
 
 > 需要提前准备好 Supabase 数据库和 OAuth 应用，详见下方步骤。
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fqi722222%2FScholarSip&root=apps%2Fweb&env=DATABASE_URL,DIRECT_URL,NEXTAUTH_SECRET,GITHUB_ID,GITHUB_SECRET,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,RECOMMENDER_SERVICE_URL,RECOMMENDER_API_KEY,CRON_SECRET&envDescription=See%20.env.example%20for%20descriptions&envLink=https%3A%2F%2Fgithub.com%2Fqi722222%2FScholarSip%2Fblob%2Fmain%2F.env.example&project-name=scholarsip&repository-name=ScholarSip)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fqi722222%2FScholarSip&root=apps%2Fweb&env=DATABASE_URL,DIRECT_URL,NEXTAUTH_URL,NEXTAUTH_SECRET,GITHUB_ID,GITHUB_SECRET,GOOGLE_CLIENT_ID,GOOGLE_CLIENT_SECRET,RECOMMENDER_SERVICE_URL,RECOMMENDER_API_KEY,CRON_SECRET&envDescription=See%20.env.example%20for%20descriptions&envLink=https%3A%2F%2Fgithub.com%2Fqi722222%2FScholarSip%2Fblob%2Fmain%2F.env.example&project-name=scholarsip&repository-name=ScholarSip)
 
 ### 部署前准备
 
 #### 1. Supabase 数据库
 
 1. 前往 [supabase.com](https://supabase.com) 创建免费项目
-2. 进入 **Project Settings → Database**，复制连接字符串：
-   - `DATABASE_URL`：选择 **Transaction pooler** 连接（端口 `6543`），末尾添加 `?pgbouncer=true`
-   - `DIRECT_URL`：选择 **Direct connection** 连接（端口 `5432`）
+2. 进入 **Project Settings → Database → Connection string**，切换到对应模式复制连接串：
+   - `DATABASE_URL`：选择 **Transaction** 模式（端口 `6543`），末尾拼接参数：
+     ```
+     ?pgbouncer=true&connection_limit=1&schema=public
+     ```
+     > `connection_limit=1` 在 Vercel serverless 环境下必填，防止连接数超限。
+   - `DIRECT_URL`：选择 **Direct connection** 模式（端口 `5432`），末尾拼接 `?schema=public`
 
 #### 2. GitHub OAuth App
 

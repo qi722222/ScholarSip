@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import type { UserPaperFull } from '@/lib/papers'
-import type { ReadingStatus } from '@prisma/client'
+import type { ReadingStatus } from '@/lib/papers'
 
 const STATUS_OPTIONS: { value: ReadingStatus; label: string }[] = [
   { value: 'WANT_READ', label: '想读' },
@@ -24,7 +24,7 @@ interface PaperDetailEditorProps {
 
 export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
   const router = useRouter()
-  const [status, setStatus] = useState<ReadingStatus>(userPaper.status)
+  const [status, setStatus] = useState<ReadingStatus>(userPaper.status as ReadingStatus)
   const [rating, setRating] = useState<number | null>(userPaper.rating)
   const [hoverRating, setHoverRating] = useState<number | null>(null)
   const [notes, setNotes] = useState(userPaper.notes ?? '')

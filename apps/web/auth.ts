@@ -6,6 +6,7 @@ import { db } from '@/lib/db'
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(db),
+  session: { strategy: 'jwt' },
   providers: [
     GitHub({
       clientId: process.env.GITHUB_ID!,
@@ -17,9 +18,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    session({ session, user }) {
+    jwt({ token, user }) {
+      // Persist the DB user id into the JWT on first sign-in
+      if (user) token.id = user.id
+      return token
+    },
+    session({ session, token }) {
       // Expose the DB user id on the session so server components can use it
-      session.user.id = user.id
+      if (token.id) session.user.id = token.id as string
       return session
     },
   },

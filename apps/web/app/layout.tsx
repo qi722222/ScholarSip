@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
+import { NextIntlClientProvider } from 'next-intl'
+import { getLocale, getMessages } from 'next-intl/server'
 import { auth } from '@/auth'
 import { Providers } from '@/components/providers'
 import './globals.css'
@@ -16,12 +18,14 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const session = await auth()
+  const [session, locale, messages] = await Promise.all([auth(), getLocale(), getMessages()])
 
   return (
-    <html lang="zh">
+    <html lang={locale}>
       <body className={inter.className}>
-        <Providers session={session}>{children}</Providers>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <Providers session={session}>{children}</Providers>
+        </NextIntlClientProvider>
       </body>
     </html>
   )

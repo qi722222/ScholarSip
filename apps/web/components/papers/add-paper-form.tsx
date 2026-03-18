@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import type { ArxivPaper } from '@/lib/arxiv'
-import type { ReadingStatus } from '@prisma/client'
+import type { ReadingStatus } from '@/lib/papers'
 
 const STATUS_OPTIONS: { value: ReadingStatus; label: string }[] = [
   { value: 'WANT_READ', label: '想读' },

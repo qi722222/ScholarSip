@@ -1,12 +1,13 @@
-import type { Prisma } from '@prisma/client'
 import { db } from './db'
 import { createUserPaper } from './papers'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type RecommendationFull = Prisma.RecommendationGetPayload<{
-  include: { paper: true; topic: true }
-}>
+// Derive types from the extended client so array fields (paper.authors,
+// topic.keywords) are already typed as string[].
+const _findRecommendation = () =>
+  db.recommendation.findFirst({ include: { paper: true, topic: true } })
+export type RecommendationFull = NonNullable<Awaited<ReturnType<typeof _findRecommendation>>>
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -105,7 +106,7 @@ export async function generateRecommendations(userId: string): Promise<Recommend
         paper = await db.paper.create({
           data: {
             title: p.title,
-            authors: p.authors,
+            authors: JSON.stringify(p.authors),
             abstract: p.abstract,
             url: p.url,
             arxivId: p.arxiv_id || null,

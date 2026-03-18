@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { updateUserPaper, deleteUserPaper } from '@/lib/papers'
-import type { ReadingStatus } from '@prisma/client'
+import type { ReadingStatus } from '@/lib/papers'
 
 const VALID_STATUSES = new Set<string>(['WANT_READ', 'READING', 'READ'])
 

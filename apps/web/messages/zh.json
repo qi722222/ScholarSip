@@ -1,0 +1,70 @@
+{
+  "home": {
+    "title": "PaperTrail",
+    "description": "个人论文管理工具，支持论文记录、分类、笔记，以及每日推荐",
+    "getStarted": "开始使用",
+    "viewOnGitHub": "GitHub"
+  },
+  "nav": {
+    "dashboard": "论文库",
+    "recommendations": "每日推荐",
+    "settings": "设置",
+    "addPaper": "添加论文"
+  },
+  "status": {
+    "WANT_READ": "想读",
+    "READING": "在读",
+    "READ": "已读"
+  },
+  "common": {
+    "loading": "加载中…",
+    "error": "出错了",
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "edit": "编辑",
+    "confirm": "确认"
+  },
+  "auth": {
+    "loginTitle": "PaperTrail",
+    "loginSubtitle": "登录以开始追踪论文、获取每日推荐",
+    "signInWithGitHub": "使用 GitHub 登录",
+    "signInWithGoogle": "使用 Google 登录",
+    "termsNotice": "登录即表示你同意我们的服务条款与隐私政策。",
+    "errors": {
+      "OAuthAccountNotLinked": "该邮箱已使用另一种登录方式注册，请使用原登录方式。",
+      "OAuthCallbackError": "OAuth 登录失败，请重试。",
+      "Default": "登录时发生错误，请重试。"
+    }
+  },
+  "papers": {
+    "emptyState": "还没有论文，点击「添加论文」开始收藏吧",
+    "addPaper": "添加论文",
+    "searchPlaceholder": "搜索标题、作者、摘要…",
+    "filterByStatus": "按状态筛选",
+    "filterByTag": "按标签筛选",
+    "allStatuses": "全部状态",
+    "allTags": "全部标签"
+  },
+  "recommendations": {
+    "title": "每日推荐",
+    "empty": "今天暂无推荐",
+    "emptyHint": "请先在设置中添加关注领域，然后点击「生成推荐」",
+    "generate": "生成推荐",
+    "generating": "生成中…",
+    "addToLibrary": "加入阅读列表",
+    "added": "已加入阅读列表",
+    "notInterested": "不感兴趣",
+    "relevance": "相关度",
+    "field": "领域"
+  },
+  "topics": {
+    "title": "关注领域",
+    "empty": "还没有关注领域",
+    "addTopic": "添加领域",
+    "namePlaceholder": "领域名称（如：机器学习）",
+    "categoryPlaceholder": "arXiv 分类（如：cs.LG）",
+    "keywordsPlaceholder": "关键词，用逗号分隔",
+    "deleteConfirm": "确定删除这个关注领域吗？"
+  }
+}

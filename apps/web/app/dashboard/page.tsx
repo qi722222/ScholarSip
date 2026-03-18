@@ -9,7 +9,7 @@ import { PaperCard } from '@/components/papers/paper-card'
 import { PaperFilters } from '@/components/papers/paper-filters'
 import { RecommendationBanner } from '@/components/dashboard/recommendation-banner'
 import { Button } from '@/components/ui/button'
-import type { ReadingStatus } from '@prisma/client'
+import type { ReadingStatus } from '@/lib/papers'
 
 const VALID_STATUSES = new Set<string>(['WANT_READ', 'READING', 'READ'])
 

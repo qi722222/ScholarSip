@@ -6,9 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 // ─── NextAuth.js required models ────────────────────────────────────────────
@@ -19,12 +18,12 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -74,8 +73,9 @@ model User {
 model Paper {
   id          String    @id @default(cuid())
   title       String
-  authors     String[]
-  abstract    String    @db.Text
+  /// JSON array of author names, e.g. ["Alice", "Bob"]
+  authors     String
+  abstract    String
   arxivId     String?   @unique
   url         String
   publishedAt DateTime?
@@ -91,11 +91,12 @@ model UserPaper {
   id      String        @id @default(cuid())
   userId  String
   paperId String
-  status  ReadingStatus @default(WANT_READ)
+  status  String        @default("WANT_READ")
   /// 1–5 stars; null means unrated
   rating  Int?
-  notes   String?       @db.Text
-  tags    String[]
+  notes   String?
+  /// JSON array of tag strings, e.g. ["ml", "nlp"]
+  tags    String        @default("[]")
   addedAt DateTime      @default(now())
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -111,7 +112,8 @@ model Topic {
   userId        String
   name          String
   arxivCategory String
-  keywords      String[]
+  /// JSON array of keyword strings, e.g. ["LLM", "transformer"]
+  keywords      String
   createdAt     DateTime @default(now())
 
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -139,8 +141,3 @@ model Recommendation {
   @@index([userId, dismissed, recommendedAt(sort: Desc)])
 }
 
-enum ReadingStatus {
-  WANT_READ
-  READING
-  READ
-}

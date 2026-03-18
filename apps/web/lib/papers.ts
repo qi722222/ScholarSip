@@ -1,9 +1,14 @@
-import type { Prisma, ReadingStatus } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
+
+export type ReadingStatus = 'WANT_READ' | 'READING' | 'READ'
 import { db } from './db'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type UserPaperFull = Prisma.UserPaperGetPayload<{ include: { paper: true } }>
+// Derive types from the extended client so computed fields (authors, tags) are
+// already typed as string[] rather than the raw string stored in SQLite.
+const _findUserPaper = () => db.userPaper.findFirst({ include: { paper: true } })
+export type UserPaperFull = NonNullable<Awaited<ReturnType<typeof _findUserPaper>>>
 
 export interface PaperFilters {
   status?: ReadingStatus
@@ -37,25 +42,28 @@ export async function getUserPapers(
 ): Promise<UserPaperFull[]> {
   const { status, tag, q } = filters
 
+  // SQLite does not support `has` (array operator) or `mode: 'insensitive'`,
+  // so tag-filtering and case-insensitive search are done in memory.
   const where: Prisma.UserPaperWhereInput = {
     userId,
     ...(status && { status }),
-    ...(tag && { tags: { has: tag } }),
     ...(q && {
       paper: {
         OR: [
-          { title: { contains: q, mode: 'insensitive' } },
-          { abstract: { contains: q, mode: 'insensitive' } },
+          { title: { contains: q } },
+          { abstract: { contains: q } },
         ],
       },
     }),
   }
 
-  return db.userPaper.findMany({
+  const rows = await db.userPaper.findMany({
     where,
     include: { paper: true },
     orderBy: { addedAt: 'desc' },
   })
+
+  return tag ? rows.filter((up) => up.tags.includes(tag)) : rows
 }
 
 export async function getUserPaperById(
@@ -73,7 +81,8 @@ export async function getUserTags(userId: string): Promise<string[]> {
     where: { userId },
     select: { tags: true },
   })
-  const all = rows.flatMap((r) => r.tags)
+  // tags is string[] thanks to the Prisma result extension in db.ts
+  const all = rows.flatMap((r) => r.tags as unknown as string[])
   return [...new Set(all)].sort()
 }
 
@@ -92,7 +101,7 @@ export async function createUserPaper(
     paper = await db.paper.create({
       data: {
         title: input.title,
-        authors: input.authors,
+        authors: JSON.stringify(input.authors),
         abstract: input.abstract,
         url: input.url,
         arxivId: input.arxivId ?? null,
@@ -106,7 +115,7 @@ export async function createUserPaper(
       userId,
       paperId: paper.id,
       status: input.status ?? 'WANT_READ',
-      tags: input.tags ?? [],
+      tags: JSON.stringify(input.tags ?? []),
     },
     include: { paper: true },
   })
@@ -127,7 +136,7 @@ export async function updateUserPaper(
       ...(input.status !== undefined && { status: input.status }),
       ...(input.rating !== undefined && { rating: input.rating }),
       ...(input.notes !== undefined && { notes: input.notes }),
-      ...(input.tags !== undefined && { tags: input.tags }),
+      ...(input.tags !== undefined && { tags: JSON.stringify(input.tags) }),
     },
     include: { paper: true },
   })

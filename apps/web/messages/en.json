@@ -1,0 +1,70 @@
+{
+  "home": {
+    "title": "PaperTrail",
+    "description": "Personal paper management tool with reading status, notes, and daily AI recommendations",
+    "getStarted": "Get Started",
+    "viewOnGitHub": "GitHub"
+  },
+  "nav": {
+    "dashboard": "Library",
+    "recommendations": "Daily Picks",
+    "settings": "Settings",
+    "addPaper": "Add Paper"
+  },
+  "status": {
+    "WANT_READ": "Want to Read",
+    "READING": "Reading",
+    "READ": "Read"
+  },
+  "common": {
+    "loading": "Loading…",
+    "error": "Something went wrong",
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "confirm": "Confirm"
+  },
+  "auth": {
+    "loginTitle": "PaperTrail",
+    "loginSubtitle": "Sign in to start tracking papers and get daily recommendations",
+    "signInWithGitHub": "Sign in with GitHub",
+    "signInWithGoogle": "Sign in with Google",
+    "termsNotice": "By signing in you agree to our Terms of Service and Privacy Policy.",
+    "errors": {
+      "OAuthAccountNotLinked": "This email is already linked to another sign-in method. Please use your original method.",
+      "OAuthCallbackError": "OAuth sign-in failed. Please try again.",
+      "Default": "An error occurred during sign-in. Please try again."
+    }
+  },
+  "papers": {
+    "emptyState": "No papers yet — click \"Add Paper\" to start your library",
+    "addPaper": "Add Paper",
+    "searchPlaceholder": "Search titles, authors, abstracts…",
+    "filterByStatus": "Filter by status",
+    "filterByTag": "Filter by tag",
+    "allStatuses": "All statuses",
+    "allTags": "All tags"
+  },
+  "recommendations": {
+    "title": "Daily Recommendations",
+    "empty": "No recommendations for today",
+    "emptyHint": "Add topics in Settings, then click \"Generate Recommendations\"",
+    "generate": "Generate Recommendations",
+    "generating": "Generating…",
+    "addToLibrary": "Add to Library",
+    "added": "Added to Library",
+    "notInterested": "Not Interested",
+    "relevance": "Relevance",
+    "field": "Field"
+  },
+  "topics": {
+    "title": "Topics",
+    "empty": "No topics yet",
+    "addTopic": "Add Topic",
+    "namePlaceholder": "Topic name (e.g. Machine Learning)",
+    "categoryPlaceholder": "arXiv category (e.g. cs.LG)",
+    "keywordsPlaceholder": "Keywords, comma-separated",
+    "deleteConfirm": "Delete this topic?"
+  }
+}
