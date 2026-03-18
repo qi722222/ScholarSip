@@ -222,9 +222,16 @@ export function TopicCard({ topic }: TopicCardProps) {
                 id="edit-kw"
                 placeholder="LLM, transformer, RLHF"
                 value={kwInput}
-                onChange={(e) => setKwInput(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val.includes(',') || val.includes('，')) {
+                    val.split(/[,，]/).forEach((part) => addKeyword(part))
+                  } else {
+                    setKwInput(val)
+                  }
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
+                  if (e.key === 'Enter') {
                     e.preventDefault()
                     addKeyword(kwInput)
                   }

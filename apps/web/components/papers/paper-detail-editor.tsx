@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Star, Loader2, X, Plus, Trash2, ExternalLink } from 'lucide-react'
+import { Star, Loader2, X, Plus, Trash2, ExternalLink, Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -31,6 +31,7 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
   const [tags, setTags] = useState<string[]>(userPaper.tags)
   const [tagInput, setTagInput] = useState('')
   const [saving, setSaving] = useState<'status' | 'rating' | 'notes' | 'tags' | null>(null)
+  const [notesSaved, setNotesSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -68,15 +69,14 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
 
   async function handleSaveNotes() {
     await patch({ notes: notes || null }, 'notes')
+    setNotesSaved(true)
+    setTimeout(() => setNotesSaved(false), 2000)
   }
 
-  function handleAddTag() {
-    const tag = tagInput.trim()
-    if (!tag || tags.includes(tag)) {
-      setTagInput('')
-      return
-    }
-    const newTags = [...tags, tag]
+  function handleAddTag(raw = tagInput) {
+    const parts = raw.split(/[,，]/).map((t) => t.trim()).filter((t) => t && !tags.includes(t))
+    if (parts.length === 0) { setTagInput(''); return }
+    const newTags = [...tags, ...parts]
     setTags(newTags)
     setTagInput('')
     patch({ tags: newTags }, 'tags')
@@ -198,9 +198,16 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
           <Input
             placeholder="添加标签…"
             value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value
+              if (val.includes(',') || val.includes('，')) {
+                handleAddTag(val)
+              } else {
+                setTagInput(val)
+              }
+            }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ',') {
+              if (e.key === 'Enter') {
                 e.preventDefault()
                 handleAddTag()
               }
@@ -230,9 +237,15 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
           size="sm"
           onClick={handleSaveNotes}
           disabled={saving === 'notes'}
+          variant={notesSaved ? 'default' : 'outline'}
+          className={notesSaved ? 'bg-green-600 hover:bg-green-600 text-white transition-colors' : 'transition-colors'}
         >
-          {saving === 'notes' && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-          保存笔记
+          {saving === 'notes'
+            ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            : notesSaved
+            ? <Check className="mr-1.5 h-3.5 w-3.5" />
+            : null}
+          {notesSaved ? '已保存' : '保存笔记'}
         </Button>
       </div>
 

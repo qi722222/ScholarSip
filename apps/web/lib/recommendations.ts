@@ -63,6 +63,13 @@ export async function generateRecommendations(userId: string): Promise<Recommend
   for (const topic of topics) {
     let papers: ServicePaper[] = []
 
+    // Fetch already-recommended paper IDs for this topic today to skip them
+    const alreadyToday = await db.recommendation.findMany({
+      where: { userId, topicId: topic.id, recommendedAt: { gte: todayUtcStart() } },
+      select: { paperId: true },
+    })
+    const alreadyPaperIds = new Set(alreadyToday.map((r) => r.paperId))
+
     try {
       const res = await fetch(`${serviceUrl}/recommend`, {
         method: 'POST',
@@ -79,7 +86,8 @@ export async function generateRecommendations(userId: string): Promise<Recommend
               keywords: topic.keywords,
             },
           ],
-          top_k: 1,
+          // Request extra candidates so we can skip already-seen ones
+          top_k: Math.min(alreadyToday.length + 5, 10),
         }),
         signal: AbortSignal.timeout(30_000),
       })
@@ -96,8 +104,8 @@ export async function generateRecommendations(userId: string): Promise<Recommend
       continue
     }
 
+    // Pick the first paper not yet recommended today for this topic
     for (const p of papers) {
-      // Reuse an existing Paper row when possible
       let paper = p.arxiv_id
         ? await db.paper.findUnique({ where: { arxivId: p.arxiv_id } })
         : null
@@ -115,22 +123,14 @@ export async function generateRecommendations(userId: string): Promise<Recommend
         })
       }
 
-      // Skip duplicates already generated today for this topic
-      const existing = await db.recommendation.findFirst({
-        where: {
-          userId,
-          paperId: paper.id,
-          topicId: topic.id,
-          recommendedAt: { gte: todayUtcStart() },
-        },
-      })
-      if (existing) continue
+      if (alreadyPaperIds.has(paper.id)) continue
 
       const rec = await db.recommendation.create({
         data: { userId, paperId: paper.id, topicId: topic.id, score: p.score },
         include: { paper: true, topic: true },
       })
       results.push(rec)
+      break // one new paper per topic per click
     }
   }
 

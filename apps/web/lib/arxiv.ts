@@ -35,6 +35,9 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivPaper> {
   }
 
   const xml = await res.text()
+  if (xml.trim().startsWith('Rate exceeded')) {
+    throw new Error('arXiv API 请求过于频繁，请稍等几秒后重试')
+  }
   return parseArxivAtom(xml, arxivId)
 }
 

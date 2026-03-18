@@ -63,7 +63,7 @@ function ArxivForm() {
           ...parsed,
           status,
           tags: tags
-            .split(',')
+            .split(/[,，]/)
             .map((t) => t.trim())
             .filter(Boolean),
         }),
@@ -132,7 +132,7 @@ function ArxivForm() {
 
             {/* Tags */}
             <div className="space-y-1.5">
-              <Label htmlFor="arxiv-tags">标签（逗号分隔）</Label>
+              <Label htmlFor="arxiv-tags">标签（逗号分隔，支持中英文）</Label>
               <Input
                 id="arxiv-tags"
                 placeholder="deep-learning, nlp, transformer"
@@ -189,7 +189,7 @@ function ManualForm() {
         body: JSON.stringify({
           title: fields.title.trim(),
           authors: fields.authors
-            .split(',')
+            .split(/[,，]/)
             .map((a) => a.trim())
             .filter(Boolean),
           abstract: fields.abstract.trim(),
@@ -197,7 +197,7 @@ function ManualForm() {
           publishedAt: fields.publishedAt || null,
           status: fields.status,
           tags: fields.tags
-            .split(',')
+            .split(/[,，]/)
             .map((t) => t.trim())
             .filter(Boolean),
         }),
@@ -288,7 +288,7 @@ function ManualForm() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="manual-tags">标签（逗号分隔）</Label>
+          <Label htmlFor="manual-tags">标签（逗号分隔，支持中英文）</Label>
           <Input
             id="manual-tags"
             placeholder="deep-learning, cv"
