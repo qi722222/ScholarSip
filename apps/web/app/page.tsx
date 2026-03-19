@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server'
 
 export default async function HomePage() {
   const t = await getTranslations('home')
-  const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL ?? 'https://github.com/your-username/papertrail'
+  const githubUrl = process.env.NEXT_PUBLIC_GITHUB_URL ?? 'https://github.com/qi722222/scholarsip'
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-24">

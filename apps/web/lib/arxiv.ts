@@ -22,23 +22,39 @@ export interface ArxivPaper {
 
 export async function fetchArxivMetadata(arxivId: string): Promise<ArxivPaper> {
   const apiUrl = `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`
-  const res = await fetch(apiUrl, {
-    headers: {
-      'User-Agent': process.env.ARXIV_USER_AGENT ?? 'ScholarSip/0.1.0',
-    },
-    // Cache on server for 1 hour — metadata is stable
-    next: { revalidate: 3600 },
-  })
 
-  if (!res.ok) {
-    throw new Error(`arXiv API responded with ${res.status}`)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2000))
+    }
+
+    const res = await fetch(apiUrl, {
+      headers: {
+        'User-Agent': process.env.ARXIV_USER_AGENT ?? 'ScholarSip/0.1.0',
+      },
+      // Cache on server for 1 hour — metadata is stable
+      next: { revalidate: 3600 },
+    })
+
+    if (res.status === 429) {
+      if (attempt < 2) continue
+      throw new Error('arXiv API 请求过于频繁，请稍等几秒后重试')
+    }
+
+    if (!res.ok) {
+      throw new Error(`arXiv API responded with ${res.status}`)
+    }
+
+    const xml = await res.text()
+    if (xml.trim().startsWith('Rate exceeded')) {
+      if (attempt < 2) continue
+      throw new Error('arXiv API 请求过于频繁，请稍等几秒后重试')
+    }
+
+    return parseArxivAtom(xml, arxivId)
   }
 
-  const xml = await res.text()
-  if (xml.trim().startsWith('Rate exceeded')) {
-    throw new Error('arXiv API 请求过于频繁，请稍等几秒后重试')
-  }
-  return parseArxivAtom(xml, arxivId)
+  throw new Error('arXiv API 请求过于频繁，请稍等几秒后重试')
 }
 
 function getTagContent(xml: string, tag: string): string {

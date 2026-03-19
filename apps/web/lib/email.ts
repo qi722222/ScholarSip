@@ -10,7 +10,7 @@
 import type { RecommendationFull } from './recommendations'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-const EMAIL_FROM = process.env.EMAIL_FROM ?? 'ScholarSip <noreply@papertrail.app>'
+const EMAIL_FROM = process.env.EMAIL_FROM ?? 'ScholarSip <noreply@scholarsip.app>'
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
