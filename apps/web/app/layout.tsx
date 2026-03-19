@@ -9,7 +9,7 @@ import './globals.css'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'PaperTrail — 论文追踪与每日推荐',
+  title: 'ScholarSip — 论文追踪与每日推荐',
   description: '个人论文管理工具，支持论文记录、分类、笔记，以及每日推荐',
 }
 

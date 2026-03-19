@@ -24,7 +24,7 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivPaper> {
   const apiUrl = `https://export.arxiv.org/api/query?id_list=${encodeURIComponent(arxivId)}`
   const res = await fetch(apiUrl, {
     headers: {
-      'User-Agent': process.env.ARXIV_USER_AGENT ?? 'PaperTrail/0.1.0',
+      'User-Agent': process.env.ARXIV_USER_AGENT ?? 'ScholarSip/0.1.0',
     },
     // Cache on server for 1 hour — metadata is stable
     next: { revalidate: 3600 },

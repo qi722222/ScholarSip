@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <div className="w-full max-w-sm space-y-6">
         {/* Logo / title */}
         <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">PaperTrail</h1>
+          <h1 className="text-3xl font-bold tracking-tight">ScholarSip</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             登录以开始追踪论文、获取每日推荐
           </p>

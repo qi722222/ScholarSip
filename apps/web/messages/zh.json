@@ -1,6 +1,6 @@
 {
   "home": {
-    "title": "PaperTrail",
+    "title": "ScholarSip",
     "description": "个人论文管理工具，支持论文记录、分类、笔记，以及每日推荐",
     "getStarted": "开始使用",
     "viewOnGitHub": "GitHub"
@@ -26,7 +26,7 @@
     "confirm": "确认"
   },
   "auth": {
-    "loginTitle": "PaperTrail",
+    "loginTitle": "ScholarSip",
     "loginSubtitle": "登录以开始追踪论文、获取每日推荐",
     "signInWithGitHub": "使用 GitHub 登录",
     "signInWithGoogle": "使用 Google 登录",

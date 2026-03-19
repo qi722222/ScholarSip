@@ -13,7 +13,7 @@ export async function Navbar() {
         {/* Brand */}
         <Link href="/dashboard" className="flex items-center gap-2 font-semibold">
           <BookOpen className="h-5 w-5" />
-          <span>PaperTrail</span>
+          <span>ScholarSip</span>
         </Link>
 
         {/* Nav links */}

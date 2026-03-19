@@ -1,6 +1,6 @@
 {
   "home": {
-    "title": "PaperTrail",
+    "title": "ScholarSip",
     "description": "Personal paper management tool with reading status, notes, and daily AI recommendations",
     "getStarted": "Get Started",
     "viewOnGitHub": "GitHub"
@@ -26,7 +26,7 @@
     "confirm": "Confirm"
   },
   "auth": {
-    "loginTitle": "PaperTrail",
+    "loginTitle": "ScholarSip",
     "loginSubtitle": "Sign in to start tracking papers and get daily recommendations",
     "signInWithGitHub": "Sign in with GitHub",
     "signInWithGoogle": "Sign in with Google",

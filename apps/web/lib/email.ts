@@ -10,7 +10,7 @@
 import type { RecommendationFull } from './recommendations'
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-const EMAIL_FROM = process.env.EMAIL_FROM ?? 'PaperTrail <noreply@papertrail.app>'
+const EMAIL_FROM = process.env.EMAIL_FROM ?? 'ScholarSip <noreply@papertrail.app>'
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
@@ -35,7 +35,7 @@ export async function sendRecommendationEmail({
   const { Resend } = await import('resend')
   const resend = new Resend(process.env.RESEND_API_KEY)
 
-  const subject = `📚 PaperTrail · 今日推荐已就绪（${recommendations.length} 篇）`
+  const subject = `📚 ScholarSip · 今日推荐已就绪（${recommendations.length} 篇）`
   const html = buildEmailHtml({ userName, recommendations })
 
   const { error } = await resend.emails.send({
@@ -115,7 +115,7 @@ function buildEmailHtml({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PaperTrail 今日推荐</title>
+  <title>ScholarSip 今日推荐</title>
 </head>
 <body style="margin: 0; padding: 0; background: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background: #f8fafc; padding: 32px 16px;">
@@ -127,7 +127,7 @@ function buildEmailHtml({
           <tr>
             <td style="background: #0f172a; padding: 24px 32px; border-radius: 12px 12px 0 0;">
               <p style="margin: 0; color: #fff; font-size: 20px; font-weight: 700; letter-spacing: -0.3px;">
-                📚 PaperTrail
+                📚 ScholarSip
               </p>
               <p style="margin: 4px 0 0; color: #94a3b8; font-size: 13px;">每日论文推荐</p>
             </td>
@@ -162,7 +162,7 @@ function buildEmailHtml({
 
               <!-- Footer -->
               <p style="margin: 28px 0 0; color: #94a3b8; font-size: 12px; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 20px;">
-                你收到这封邮件是因为你在 PaperTrail 中设置了关注领域。<br />
+                你收到这封邮件是因为你在 ScholarSip 中设置了关注领域。<br />
                 如需退订，请前往 <a href="${APP_URL}/settings/topics" style="color: #64748b;">设置 → 关注领域</a> 删除所有领域。
               </p>
             </td>

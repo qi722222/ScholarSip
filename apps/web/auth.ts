@@ -7,6 +7,11 @@ import { prismaBase } from '@/lib/db'
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prismaBase),
   session: { strategy: 'jwt' },
+  logger: {
+    error(code, ...message) {
+      console.error('[NextAuth][error]', code, JSON.stringify(message))
+    },
+  },
   providers: [
     GitHub({
       clientId: process.env.GITHUB_ID!,
