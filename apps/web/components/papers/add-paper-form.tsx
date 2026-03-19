@@ -122,7 +122,7 @@ function ArxivForm() {
                 onChange={(e) => setStatus(e.target.value as ReadingStatus)}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {STATUS_OPTIONS.map((o) => (
+                {STATUS_OPTIONS.map((o: { value: ReadingStatus; label: string }) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
                   </option>
@@ -279,7 +279,7 @@ function ManualForm() {
             onChange={(e) => set('status', e.target.value)}
             className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {STATUS_OPTIONS.map((o) => (
+            {STATUS_OPTIONS.map((o: { value: ReadingStatus; label: string }) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>

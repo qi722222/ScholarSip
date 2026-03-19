@@ -21,7 +21,7 @@ export function RecommendationCard({ recommendation: rec, onDismiss }: Recommend
 
   const scorePercent = Math.round(rec.score * 100)
   const abstract = paper.abstract.length > 240 ? paper.abstract.slice(0, 240) + '…' : paper.abstract
-  const authors = paper.authors.slice(0, 3).join(', ') + (paper.authors.length > 3 ? ' 等' : '')
+  const authors = (paper.authors as string[]).slice(0, 3).join(', ') + ((paper.authors as string[]).length > 3 ? ' 等' : '')
 
   async function handleAdd() {
     setAdding(true)

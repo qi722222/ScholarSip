@@ -100,7 +100,7 @@ export function PaperFilters({
       {/* Tag chips */}
       {allTags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {allTags.map((tag) => {
+          {allTags.map((tag: string) => {
             const active = currentTag === tag
             return (
               <Badge

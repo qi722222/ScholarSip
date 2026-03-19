@@ -66,10 +66,10 @@ function buildEmailHtml({
   const recUrl = `${APP_URL}/recommend`
 
   const paperItems = recommendations
-    .map((rec) => {
+    .map((rec: RecommendationFull) => {
       const { paper, topic } = rec
-      const authors = paper.authors.slice(0, 3).join(', ') +
-        (paper.authors.length > 3 ? ' 等' : '')
+      const authors = (paper.authors as string[]).slice(0, 3).join(', ') +
+        ((paper.authors as string[]).length > 3 ? ' 等' : '')
       const abstract =
         paper.abstract.length > 200 ? paper.abstract.slice(0, 200) + '…' : paper.abstract
       const scorePercent = Math.round(rec.score * 100)

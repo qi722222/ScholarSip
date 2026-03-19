@@ -29,7 +29,7 @@ export function RecommendationList({ initialRecommendations }: RecommendationLis
         共 {items.length} 篇 · 基于你的 {new Set(items.map((r) => r.topicId)).size} 个关注领域
       </p>
       <div className="grid gap-4">
-        {items.map((rec) => (
+        {items.map((rec: RecommendationFull) => (
           <RecommendationCard key={rec.id} recommendation={rec} onDismiss={handleDismiss} />
         ))}
       </div>

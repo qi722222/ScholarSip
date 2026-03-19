@@ -11,7 +11,8 @@ interface PaperCardProps {
 
 export function PaperCard({ userPaper }: PaperCardProps) {
   const { paper } = userPaper
-  const authors = paper.authors.slice(0, 3).join(', ') + (paper.authors.length > 3 ? ' 等' : '')
+  const tags = userPaper.tags as string[]
+  const authors = (paper.authors as string[]).slice(0, 3).join(', ') + ((paper.authors as string[]).length > 3 ? ' 等' : '')
   const abstract =
     paper.abstract.length > 160 ? paper.abstract.slice(0, 160) + '…' : paper.abstract
 
@@ -42,13 +43,13 @@ export function PaperCard({ userPaper }: PaperCardProps) {
             )}
 
             {/* Tags */}
-            {userPaper.tags.slice(0, 3).map((tag) => (
+            {tags.slice(0, 3).map((tag: string) => (
               <Badge key={tag} variant="secondary" className="text-xs">
                 {tag}
               </Badge>
             ))}
-            {userPaper.tags.length > 3 && (
-              <span className="text-xs text-muted-foreground">+{userPaper.tags.length - 3}</span>
+            {tags.length > 3 && (
+              <span className="text-xs text-muted-foreground">+{tags.length - 3}</span>
             )}
 
             {/* Date */}

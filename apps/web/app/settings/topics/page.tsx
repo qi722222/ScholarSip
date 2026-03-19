@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ChevronLeft, Layers } from 'lucide-react'
 import { auth } from '@/auth'
-import { getUserTopics } from '@/lib/topics'
+import { getUserTopics, type Topic } from '@/lib/topics'
 import { AppShell } from '@/components/layout/app-shell'
 import { TopicCard } from '@/components/topics/topic-card'
 import { AddTopicDialog } from '@/components/topics/add-topic-dialog'
@@ -50,7 +50,7 @@ export default async function TopicsSettingsPage() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
-            {topics.map((topic) => (
+            {topics.map((topic: Topic) => (
               <TopicCard key={topic.id} topic={topic} />
             ))}
           </div>

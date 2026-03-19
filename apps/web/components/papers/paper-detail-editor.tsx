@@ -116,7 +116,7 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
       <div className="space-y-2">
         <Label>阅读状态</Label>
         <div className="flex gap-2 flex-wrap">
-          {STATUS_OPTIONS.map((o) => (
+          {STATUS_OPTIONS.map((o: { value: ReadingStatus; label: string }) => (
             <Button
               key={o.value}
               size="sm"
@@ -180,7 +180,7 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
       <div className="space-y-2">
         <Label>标签</Label>
         <div className="flex flex-wrap gap-1.5 mb-2">
-          {tags.map((tag) => (
+          {tags.map((tag: string) => (
             <Badge key={tag} variant="secondary" className="gap-1 pl-2.5">
               {tag}
               <button

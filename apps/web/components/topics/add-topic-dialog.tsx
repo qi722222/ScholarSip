@@ -139,7 +139,7 @@ export function AddTopicDialog() {
               onChange={(e) => setCategory(e.target.value)}
               className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {ARXIV_CATEGORIES.map((c) => (
+              {ARXIV_CATEGORIES.map((c: { value: string; label: string }) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
@@ -153,7 +153,7 @@ export function AddTopicDialog() {
             {/* Chip list */}
             {keywords.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pb-1">
-                {keywords.map((kw) => (
+                {keywords.map((kw: string) => (
                   <span
                     key={kw}
                     className="inline-flex items-center gap-1 rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-medium"
