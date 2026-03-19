@@ -9,7 +9,7 @@ import { PaperCard } from '@/components/papers/paper-card'
 import { PaperFilters } from '@/components/papers/paper-filters'
 import { RecommendationBanner } from '@/components/dashboard/recommendation-banner'
 import { Button } from '@/components/ui/button'
-import type { ReadingStatus } from '@/lib/papers'
+import type { ReadingStatus, UserPaperFull } from '@/lib/papers'
 
 const VALID_STATUSES = new Set<string>(['WANT_READ', 'READING', 'READ'])
 
@@ -96,7 +96,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {papers.map((up) => (
+            {papers.map((up: UserPaperFull) => (
               <PaperCard key={up.id} userPaper={up} />
             ))}
           </div>
