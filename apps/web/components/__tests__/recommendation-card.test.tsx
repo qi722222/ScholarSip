@@ -10,6 +10,7 @@ const baseRec = {
   score: 0.87,
   recommendedAt: new Date(),
   isRead: false,
+  dismissed: false,
   paper: {
     id: 'paper-1',
     title: 'BERT: Pre-training of Deep Bidirectional Transformers',
