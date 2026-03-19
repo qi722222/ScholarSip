@@ -1,13 +1,26 @@
 import { NextResponse } from 'next/server'
-import { prismaBase } from '@/lib/db'
+import { prismaBase, db } from '@/lib/db'
 
 export async function GET() {
   const dbUrl = process.env.DATABASE_URL?.replace(/:([^:@]+)@/, ':***@') ?? 'NOT SET'
+  const results: Record<string, unknown> = { dbUrl }
+
   try {
-    const count = await prismaBase.user.count()
-    return NextResponse.json({ ok: true, userCount: count, dbUrl })
+    results.userCount = await prismaBase.user.count()
+    results.baseOk = true
   } catch (e) {
-    const err = e as Error
-    return NextResponse.json({ ok: false, error: err.message, dbUrl }, { status: 500 })
+    results.baseOk = false
+    results.baseError = (e as Error).message
   }
+
+  try {
+    results.paperCount = await db.paper.count()
+    results.extOk = true
+  } catch (e) {
+    results.extOk = false
+    results.extError = (e as Error).message
+  }
+
+  const ok = results.baseOk === true && results.extOk === true
+  return NextResponse.json({ ok, ...results }, { status: ok ? 200 : 500 })
 }
