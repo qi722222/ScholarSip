@@ -1,12 +1,17 @@
 import { PrismaClient } from '@prisma/client'
 
-// Wrap the raw Prisma client with a result extension that transparently
-// parses JSON-encoded array fields (authors, tags, keywords) on every read,
-// so the rest of the codebase can treat them as plain string[].
-function createExtendedClient() {
+// Base client — used by PrismaAdapter (NextAuth) which requires a plain PrismaClient.
+function createBaseClient() {
   return new PrismaClient({
     log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
-  }).$extends({
+  })
+}
+
+// Extended client — wraps the base client with result extensions that transparently
+// parse JSON-encoded array fields (authors, tags, keywords) on every read,
+// so the rest of the codebase can treat them as plain string[].
+function createExtendedClient(base: PrismaClient) {
+  return base.$extends({
     result: {
       paper: {
         authors: {
@@ -30,10 +35,21 @@ function createExtendedClient() {
   })
 }
 
+type BaseClient = PrismaClient
 type ExtendedPrismaClient = ReturnType<typeof createExtendedClient>
 
-const globalForPrisma = globalThis as unknown as { prisma: ExtendedPrismaClient }
+const globalForPrisma = globalThis as unknown as {
+  prismaBase: BaseClient
+  prisma: ExtendedPrismaClient
+}
 
-export const db = globalForPrisma.prisma ?? createExtendedClient()
+export const prismaBase: BaseClient =
+  globalForPrisma.prismaBase ?? createBaseClient()
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
+export const db: ExtendedPrismaClient =
+  globalForPrisma.prisma ?? createExtendedClient(prismaBase)
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prismaBase = prismaBase
+  globalForPrisma.prisma = db
+}
