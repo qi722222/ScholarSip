@@ -214,7 +214,7 @@ export function PaperDetailEditor({ userPaper }: PaperDetailEditorProps) {
             }}
             className="h-8 text-sm"
           />
-          <Button size="sm" variant="outline" onClick={handleAddTag} disabled={!tagInput.trim()}>
+          <Button size="sm" variant="outline" onClick={() => handleAddTag()} disabled={!tagInput.trim()}>
             <Plus className="h-3.5 w-3.5" />
           </Button>
         </div>
