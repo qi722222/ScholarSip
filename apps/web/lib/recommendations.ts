@@ -128,7 +128,12 @@ export async function generateRecommendations(userId: string): Promise<Recommend
 
       let candidates
       try {
+        // First try with keywords; if arXiv returns nothing (short/uncommon terms),
+        // fall back to category-only so we always get results.
         candidates = await searchArxivPapers(topic.arxivCategory, topic.keywords as string[], 20)
+        if (candidates.length === 0) {
+          candidates = await searchArxivPapers(topic.arxivCategory, [], 20)
+        }
       } catch (err) {
         console.error(`[recommendations] arXiv search failed for topic ${topic.id}:`, err instanceof Error ? err.message : String(err))
         continue

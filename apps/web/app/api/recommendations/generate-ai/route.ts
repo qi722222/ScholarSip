@@ -75,11 +75,11 @@ export async function POST(req: NextRequest) {
 
     let candidates: ArxivSearchResult[]
     try {
-      candidates = await searchArxivPapers(
-        topic.arxivCategory,
-        topic.keywords as string[],
-        20
-      )
+      candidates = await searchArxivPapers(topic.arxivCategory, topic.keywords as string[], 20)
+      // Short/uncommon keywords may return nothing — fall back to category-only
+      if (candidates.length === 0) {
+        candidates = await searchArxivPapers(topic.arxivCategory, [], 20)
+      }
     } catch (err) {
       console.error(
         `[generate-ai] arXiv search failed for topic ${topic.id}:`,
