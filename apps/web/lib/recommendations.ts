@@ -55,7 +55,9 @@ export async function generateRecommendations(userId: string): Promise<Recommend
   const topics = await db.topic.findMany({ where: { userId } })
   if (topics.length === 0) throw new Error('NO_TOPICS')
 
-  const serviceUrl = process.env.RECOMMENDER_SERVICE_URL
+  const rawUrl = process.env.RECOMMENDER_SERVICE_URL ?? ''
+  // Ignore localhost / empty URLs — those are local dev values that shouldn't reach production
+  const serviceUrl = rawUrl && !rawUrl.includes('localhost') && !rawUrl.includes('127.0.0.1') ? rawUrl : ''
   const results: RecommendationFull[] = []
 
   for (let i = 0; i < topics.length; i++) {
