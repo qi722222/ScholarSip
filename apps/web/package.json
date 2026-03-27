@@ -15,7 +15,9 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.80.0",
     "@auth/prisma-adapter": "^2.7.2",
+    "@google/generative-ai": "^0.24.1",
     "@prisma/client": "^5.20.0",
     "@radix-ui/react-avatar": "^1.1.1",
     "@radix-ui/react-dialog": "^1.1.2",
@@ -24,6 +26,7 @@
     "@radix-ui/react-select": "^2.1.2",
     "@radix-ui/react-separator": "^1.1.0",
     "@radix-ui/react-slot": "^1.1.0",
+    "@radix-ui/react-switch": "^1.2.6",
     "@radix-ui/react-tabs": "^1.1.1",
     "@radix-ui/react-toast": "^1.2.2",
     "class-variance-authority": "^0.7.0",
@@ -32,10 +35,11 @@
     "next": "14.2.13",
     "next-auth": "^5.0.0-beta.22",
     "next-intl": "^3.20.0",
+    "openai": "^6.33.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "shared": "workspace:*",
     "resend": "^4.0.0",
+    "shared": "workspace:*",
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7"
   },

@@ -132,6 +132,7 @@ model Recommendation {
   recommendedAt DateTime @default(now())
   isRead        Boolean  @default(false)
   dismissed     Boolean  @default(false)
+  aiReasoning   String?
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)

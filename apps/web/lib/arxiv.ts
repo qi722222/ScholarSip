@@ -57,6 +57,84 @@ export async function fetchArxivMetadata(arxivId: string): Promise<ArxivPaper> {
   throw new Error('arXiv API 请求过于频繁，请稍等几秒后重试')
 }
 
+export interface ArxivSearchResult {
+  arxivId: string
+  title: string
+  authors: string[]
+  abstract: string
+  url: string
+  publishedAt: string | null
+}
+
+/**
+ * Search arXiv for recent papers matching a category + keywords.
+ * Returns up to `maxResults` papers sorted by submission date (newest first).
+ * Caller should space calls ≥ 3 seconds apart to respect arXiv rate limit.
+ */
+export async function searchArxivPapers(
+  arxivCategory: string,
+  keywords: string[],
+  maxResults = 20
+): Promise<ArxivSearchResult[]> {
+  const catQuery = `cat:${arxivCategory}`
+  const kwQuery =
+    keywords.length > 0
+      ? '+AND+(' + keywords.map((k) => `all:${encodeURIComponent(k)}`).join('+OR+') + ')'
+      : ''
+  const query = catQuery + kwQuery
+
+  const url =
+    `https://export.arxiv.org/api/query` +
+    `?search_query=${query}` +
+    `&sortBy=submittedDate&sortOrder=descending` +
+    `&max_results=${maxResults}`
+
+  const res = await fetch(url, {
+    headers: { 'User-Agent': process.env.ARXIV_USER_AGENT ?? 'ScholarSip/0.1.0' },
+  })
+
+  if (!res.ok) throw new Error(`arXiv search failed: ${res.status}`)
+
+  const xml = await res.text()
+  return parseArxivSearchResults(xml)
+}
+
+function parseArxivSearchResults(xml: string): ArxivSearchResult[] {
+  const results: ArxivSearchResult[] = []
+  const entryRe = /<entry>([\s\S]*?)<\/entry>/g
+  let match: RegExpExecArray | null
+
+  while ((match = entryRe.exec(xml)) !== null) {
+    const entry = match[1]
+
+    const idMatch = entry.match(/<id>.*\/abs\/([^<v]+)/)
+    if (!idMatch) continue
+    const arxivId = idMatch[1].trim()
+
+    const title = getTagContent(entry, 'title').replace(/\s+/g, ' ')
+    const abstract = getTagContent(entry, 'summary').replace(/\s+/g, ' ')
+    const publishedRaw = getTagContent(entry, 'published')
+
+    const authors: string[] = []
+    const authorRe = /<author>\s*<name>([\s\S]*?)<\/name>/g
+    let authorMatch: RegExpExecArray | null
+    while ((authorMatch = authorRe.exec(entry)) !== null) {
+      authors.push(authorMatch[1].trim())
+    }
+
+    results.push({
+      arxivId,
+      title,
+      authors,
+      abstract,
+      url: `https://arxiv.org/abs/${arxivId}`,
+      publishedAt: publishedRaw || null,
+    })
+  }
+
+  return results
+}
+
 function getTagContent(xml: string, tag: string): string {
   const m = xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`))
   return m ? m[1].trim() : ''

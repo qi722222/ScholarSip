@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BookmarkPlus, ThumbsDown, Loader2, ExternalLink, CheckCircle2 } from 'lucide-react'
+import { BookmarkPlus, ThumbsDown, Loader2, ExternalLink, CheckCircle2, Sparkles } from 'lucide-react'
 import type { RecommendationFull } from '@/lib/recommendations'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -110,6 +110,13 @@ export function RecommendationCard({ recommendation: rec, onDismiss }: Recommend
       <CardContent className="flex flex-1 flex-col gap-4">
         {/* Abstract */}
         <p className="text-sm leading-relaxed text-muted-foreground flex-1">{abstract}</p>
+
+        {rec.aiReasoning && (
+          <div className="flex items-start gap-1.5 rounded-md bg-primary/5 px-3 py-2 text-xs text-primary">
+            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{rec.aiReasoning}</span>
+          </div>
+        )}
 
         {error && <p className="text-xs text-destructive">{error}</p>}
 
