@@ -7,7 +7,10 @@ import { getUserTopics } from '@/lib/topics'
 import { AppShell } from '@/components/layout/app-shell'
 import { RecommendationList } from '@/components/recommendations/recommendation-list'
 import { GenerateButton } from '@/components/recommendations/generate-button'
+import { AiSettingsCard } from '@/components/settings/ai-settings-card'
 import { Button } from '@/components/ui/button'
+
+export const dynamic = 'force-dynamic'
 
 export default async function RecommendPage() {
   const session = await auth()
@@ -79,6 +82,9 @@ export default async function RecommendPage() {
           /* Show recommendations */
           <RecommendationList initialRecommendations={recommendations} />
         )}
+
+        {/* AI Recommendation Settings */}
+        {topics.length > 0 && <AiSettingsCard />}
       </div>
     </AppShell>
   )

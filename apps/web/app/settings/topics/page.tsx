@@ -7,7 +7,6 @@ import { AppShell } from '@/components/layout/app-shell'
 import { TopicCard } from '@/components/topics/topic-card'
 import { AddTopicDialog } from '@/components/topics/add-topic-dialog'
 import { Button } from '@/components/ui/button'
-import { AiSettingsCard } from '@/components/settings/ai-settings-card'
 
 export default async function TopicsSettingsPage() {
   const session = await auth()
@@ -64,8 +63,6 @@ export default async function TopicsSettingsPage() {
           </p>
         )}
 
-        {/* AI Recommendation Settings */}
-        <AiSettingsCard />
       </div>
     </AppShell>
   )

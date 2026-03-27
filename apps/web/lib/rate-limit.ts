@@ -13,12 +13,19 @@ interface RateLimitResult {
 
 /**
  * Simple in-memory rate limiter (resets on server restart).
+ * NOTE: Not suitable for multi-instance deployments — each instance has its own store.
  * @param key    Unique key per subject, e.g. `"parse-arxiv:${userId}"`
  * @param limit  Max requests allowed within the window
  * @param windowMs  Window duration in milliseconds
  */
 export function rateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
   const now = Date.now()
+
+  // Purge expired entries to prevent unbounded memory growth
+  for (const [k, v] of store) {
+    if (now > v.resetAt) store.delete(k)
+  }
+
   const entry = store.get(key)
 
   if (!entry || now > entry.resetAt) {

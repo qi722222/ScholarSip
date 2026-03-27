@@ -19,7 +19,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     const topic = await updateTopic(params.id, session.user.id, {
       name: body.name.trim(),
       arxivCategory: body.arxivCategory ?? 'cs.LG',
-      keywords: Array.isArray(body.keywords) ? body.keywords : [],
+      keywords: Array.isArray(body.keywords) ? body.keywords.filter((k: unknown): k is string => typeof k === 'string') : [],
     })
     return NextResponse.json({ topic })
   } catch (err) {

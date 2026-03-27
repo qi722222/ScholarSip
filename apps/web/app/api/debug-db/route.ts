@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server'
 import { prismaBase, db } from '@/lib/db'
+import { auth } from '@/auth'
 
 export async function GET() {
+  const session = await auth()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
   const dbUrl = process.env.DATABASE_URL?.replace(/:([^:@]+)@/, ':***@') ?? 'NOT SET'
   const results: Record<string, unknown> = { dbUrl }
 

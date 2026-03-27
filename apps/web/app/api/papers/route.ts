@@ -49,13 +49,13 @@ export async function POST(req: NextRequest) {
   try {
     const userPaper = await createUserPaper(session.user.id, {
       title: b.title as string,
-      authors: Array.isArray(b.authors) ? (b.authors as string[]) : [],
+      authors: Array.isArray(b.authors) ? b.authors.filter((a): a is string => typeof a === 'string') : [],
       abstract: typeof b.abstract === 'string' ? b.abstract : '',
       url: typeof b.url === 'string' ? b.url : '',
       arxivId: typeof b.arxivId === 'string' ? b.arxivId : null,
       publishedAt: typeof b.publishedAt === 'string' ? b.publishedAt : null,
       status,
-      tags: Array.isArray(b.tags) ? (b.tags as string[]) : [],
+      tags: Array.isArray(b.tags) ? b.tags.filter((t): t is string => typeof t === 'string') : [],
     })
     return NextResponse.json({ userPaper }, { status: 201 })
   } catch (err) {

@@ -3,6 +3,9 @@ import { auth } from '@/auth'
 import { generateRecommendations, getTodayRecommendations } from '@/lib/recommendations'
 import { rateLimit } from '@/lib/rate-limit'
 
+export const maxDuration = 60
+export const dynamic = 'force-dynamic'
+
 export async function POST() {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -30,12 +33,6 @@ export async function POST() {
         return NextResponse.json(
           { error: '请先在设置中添加关注领域', code: 'NO_TOPICS' },
           { status: 400 }
-        )
-      }
-      if (err.message === 'SERVICE_UNAVAILABLE') {
-        return NextResponse.json(
-          { error: '推荐服务暂未配置', code: 'SERVICE_UNAVAILABLE' },
-          { status: 503 }
         )
       }
     }

@@ -1,5 +1,6 @@
 import { db } from './db'
 import { createUserPaper } from './papers'
+import { searchArxivPapers } from './arxiv'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,93 +45,117 @@ interface ServicePaper {
 }
 
 /**
- * Calls the Python recommender service for each of the user's topics (1 paper
- * per topic), persists the results and returns the new Recommendation rows.
+ * Generates recommendations for each of the user's topics (1 paper per topic).
+ * Uses the Python recommender service when RECOMMENDER_SERVICE_URL is set,
+ * otherwise falls back to searching arXiv directly and picking the latest paper.
  *
- * Throws 'NO_TOPICS' when the user has no topics configured, and
- * 'SERVICE_UNAVAILABLE' when the recommender URL is not set.
+ * Throws 'NO_TOPICS' when the user has no topics configured.
  */
 export async function generateRecommendations(userId: string): Promise<RecommendationFull[]> {
   const topics = await db.topic.findMany({ where: { userId } })
   if (topics.length === 0) throw new Error('NO_TOPICS')
 
   const serviceUrl = process.env.RECOMMENDER_SERVICE_URL
-  if (!serviceUrl) throw new Error('SERVICE_UNAVAILABLE')
-
-  const apiKey = process.env.RECOMMENDER_API_KEY ?? ''
   const results: RecommendationFull[] = []
 
-  for (const topic of topics) {
-    let papers: ServicePaper[] = []
+  for (let i = 0; i < topics.length; i++) {
+    const topic = topics[i]
 
-    // Fetch already-recommended paper IDs for this topic today to skip them
+    // Skip if already have a recommendation for this topic today
     const alreadyToday = await db.recommendation.findMany({
       where: { userId, topicId: topic.id, recommendedAt: { gte: todayUtcStart() } },
       select: { paperId: true },
     })
     const alreadyPaperIds = new Set(alreadyToday.map((r) => r.paperId))
 
-    try {
-      const res = await fetch(`${serviceUrl}/recommend`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          user_id: userId,
-          topics: [
-            {
-              name: topic.name,
-              arxiv_category: topic.arxivCategory,
-              keywords: topic.keywords,
-            },
-          ],
-          // Request extra candidates so we can skip already-seen ones
-          top_k: Math.min(alreadyToday.length + 5, 10),
-        }),
-        signal: AbortSignal.timeout(30_000),
-      })
+    if (serviceUrl) {
+      // ── Python service path ──────────────────────────────────────────────
+      const apiKey = process.env.RECOMMENDER_API_KEY ?? ''
+      let papers: ServicePaper[] = []
 
-      if (!res.ok) {
-        console.error(`[recommendations] service ${res.status} for topic ${topic.id}`)
+      try {
+        const res = await fetch(`${serviceUrl}/recommend`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            user_id: userId,
+            topics: [{ name: topic.name, arxiv_category: topic.arxivCategory, keywords: topic.keywords }],
+            top_k: Math.min(alreadyToday.length + 5, 10),
+          }),
+          signal: AbortSignal.timeout(30_000),
+        })
+
+        if (!res.ok) {
+          console.error(`[recommendations] service ${res.status} for topic ${topic.id}`)
+          continue
+        }
+
+        const data = (await res.json()) as { papers: ServicePaper[] }
+        papers = data.papers ?? []
+      } catch (err) {
+        console.error(`[recommendations] fetch failed for topic ${topic.id}:`, err)
         continue
       }
 
-      const data = (await res.json()) as { papers: ServicePaper[] }
-      papers = data.papers ?? []
-    } catch (err) {
-      console.error(`[recommendations] fetch failed for topic ${topic.id}:`, err)
-      continue
-    }
-
-    // Pick the first paper not yet recommended today for this topic
-    for (const p of papers) {
-      let paper = p.arxiv_id
-        ? await db.paper.findUnique({ where: { arxivId: p.arxiv_id } })
-        : null
-
-      if (!paper) {
-        paper = await db.paper.create({
-          data: {
-            title: p.title,
-            authors: JSON.stringify(p.authors),
-            abstract: p.abstract,
-            url: p.url,
-            arxivId: p.arxiv_id || null,
-            publishedAt: p.published_at ? new Date(p.published_at) : null,
-          },
+      for (const p of papers) {
+        let paper = p.arxiv_id ? await db.paper.findUnique({ where: { arxivId: p.arxiv_id } }) : null
+        if (!paper) {
+          paper = await db.paper.create({
+            data: {
+              title: p.title,
+              authors: JSON.stringify(p.authors),
+              abstract: p.abstract,
+              url: p.url,
+              arxivId: p.arxiv_id || null,
+              publishedAt: p.published_at ? new Date(p.published_at) : null,
+            },
+          })
+        }
+        if (alreadyPaperIds.has(paper.id)) continue
+        const rec = await db.recommendation.create({
+          data: { userId, paperId: paper.id, topicId: topic.id, score: p.score },
+          include: { paper: true, topic: true },
         })
+        results.push(rec)
+        break
+      }
+    } else {
+      // ── arXiv fallback (no Python service configured) ────────────────────
+      if (i > 0) await new Promise((r) => setTimeout(r, 3000)) // respect rate limit
+
+      let candidates
+      try {
+        candidates = await searchArxivPapers(topic.arxivCategory, topic.keywords as string[], 20)
+      } catch (err) {
+        console.error(`[recommendations] arXiv search failed for topic ${topic.id}:`, err instanceof Error ? err.message : String(err))
+        continue
       }
 
-      if (alreadyPaperIds.has(paper.id)) continue
-
-      const rec = await db.recommendation.create({
-        data: { userId, paperId: paper.id, topicId: topic.id, score: p.score },
-        include: { paper: true, topic: true },
-      })
-      results.push(rec)
-      break // one new paper per topic per click
+      for (const c of candidates) {
+        let paper = await db.paper.findUnique({ where: { arxivId: c.arxivId } })
+        if (!paper) {
+          paper = await db.paper.create({
+            data: {
+              title: c.title,
+              authors: JSON.stringify(c.authors),
+              abstract: c.abstract,
+              url: c.url,
+              arxivId: c.arxivId,
+              publishedAt: c.publishedAt ? new Date(c.publishedAt) : null,
+            },
+          })
+        }
+        if (alreadyPaperIds.has(paper.id)) continue
+        const rec = await db.recommendation.create({
+          data: { userId, paperId: paper.id, topicId: topic.id, score: 0.5 },
+          include: { paper: true, topic: true },
+        })
+        results.push(rec)
+        break
+      }
     }
   }
 

@@ -44,7 +44,7 @@ export function GenerateButton({ hasTopics }: GenerateButtonProps) {
 
       if (ai?.useAI) {
         if (!ai.apiKey.trim()) {
-          setError('请先在「关注领域」设置页填写 API Key')
+          setError('请先在下方 AI 设置中填写 API Key')
           return
         }
         const res = await fetch('/api/recommendations/generate-ai', {
@@ -57,17 +57,25 @@ export function GenerateButton({ hasTopics }: GenerateButtonProps) {
             baseUrl: ai.baseUrl || undefined,
           }),
         })
-        const data = await res.json()
-        if (!res.ok) throw new Error((data as { error?: string }).error ?? 'Failed to generate')
+        const data = (await res.json()) as { error?: string; recommendations?: unknown[] }
+        if (!res.ok) throw new Error(data.error ?? '生成失败')
+        if (data.recommendations?.length === 0) {
+          setError('未找到匹配论文，请检查关注领域的关键词设置')
+          return
+        }
       } else {
         const res = await fetch('/api/recommendations/generate', { method: 'POST' })
-        const data = await res.json()
-        if (!res.ok) throw new Error((data as { error?: string }).error ?? 'Failed to generate')
+        const data = (await res.json()) as { error?: string; recommendations?: unknown[] }
+        if (!res.ok) throw new Error(data.error ?? '生成失败')
+        if (data.recommendations?.length === 0) {
+          setError('未找到匹配论文，请检查关注领域的关键词设置')
+          return
+        }
       }
 
       router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate')
+      setError(err instanceof Error ? err.message : '生成失败，请稍后重试')
     } finally {
       setLoading(false)
     }

@@ -25,10 +25,15 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     typeof b.status === 'string' && VALID_STATUSES.has(b.status)
       ? (b.status as ReadingStatus)
       : undefined
+  const rawRating = b.rating
   const rating =
-    b.rating === null ? null : typeof b.rating === 'number' ? b.rating : undefined
+    rawRating === null
+      ? null
+      : typeof rawRating === 'number' && Number.isInteger(rawRating) && rawRating >= 1 && rawRating <= 5
+        ? rawRating
+        : undefined
   const notes = b.notes === null ? null : typeof b.notes === 'string' ? b.notes : undefined
-  const tags = Array.isArray(b.tags) ? (b.tags as string[]) : undefined
+  const tags = Array.isArray(b.tags) ? b.tags.filter((t): t is string => typeof t === 'string') : undefined
 
   try {
     const userPaper = await updateUserPaper(params.id, session.user.id, {

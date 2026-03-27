@@ -123,16 +123,24 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    const rec = await db.recommendation.create({
-      data: {
-        userId,
-        paperId: paper.id,
-        topicId: topic.id,
-        score: 1.0,
-        aiReasoning: picked.reasoning,
-      },
-      include: { paper: true, topic: true },
-    })
+    let rec
+    try {
+      rec = await db.recommendation.create({
+        data: {
+          userId,
+          paperId: paper.id,
+          topicId: topic.id,
+          score: 1.0,
+          aiReasoning: picked.reasoning,
+        },
+        include: { paper: true, topic: true },
+      })
+    } catch (err) {
+      // Another concurrent request created this recommendation — skip silently
+      if (err instanceof Error && err.message.includes('Unique constraint')) continue
+      console.error(`[generate-ai] Failed to save recommendation for topic ${topic.id}:`, err instanceof Error ? err.message : String(err))
+      continue
+    }
     results.push(rec)
   }
 
