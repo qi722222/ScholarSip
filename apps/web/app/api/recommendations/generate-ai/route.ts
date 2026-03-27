@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
     try {
       candidates = await searchArxivPapers(
         topic.arxivCategory,
-        JSON.parse(topic.keywords) as string[],
+        topic.keywords as string[],
         20
       )
     } catch (err) {
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       picked = await pickBestPaper(
         topic.name,
         topic.arxivCategory,
-        JSON.parse(topic.keywords) as string[],
+        topic.keywords as string[],
         candidates,
         aiConfig
       )

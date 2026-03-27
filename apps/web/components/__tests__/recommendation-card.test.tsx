@@ -11,6 +11,7 @@ const baseRec = {
   recommendedAt: new Date(),
   isRead: false,
   dismissed: false,
+  aiReasoning: null,
   paper: {
     id: 'paper-1',
     title: 'BERT: Pre-training of Deep Bidirectional Transformers',
