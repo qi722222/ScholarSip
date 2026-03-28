@@ -1,14 +1,27 @@
 import { db } from './db'
 import { createUserPaper } from './papers'
-import { searchArxivPapers } from './arxiv'
+import {
+  searchFoundationalPapers,
+  searchCuttingEdgePapers,
+  searchTransitionalPapers,
+  type SemanticScholarPaper,
+} from './semantic-scholar'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-// Derive types from the extended client so array fields (paper.authors,
-// topic.keywords) are already typed as string[].
 const _findRecommendation = () =>
   db.recommendation.findFirst({ include: { paper: true, topic: true } })
 export type RecommendationFull = NonNullable<Awaited<ReturnType<typeof _findRecommendation>>>
+
+export type PaperType = 'foundational' | 'cutting_edge' | 'transitional'
+
+const PAPER_TYPE_LABELS: Record<PaperType, string> = {
+  foundational: '经典基石',
+  cutting_edge: '前沿顶会',
+  transitional: '中间过渡',
+}
+
+export { PAPER_TYPE_LABELS }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -16,6 +29,11 @@ function todayUtcStart(): Date {
   const d = new Date()
   d.setUTCHours(0, 0, 0, 0)
   return d
+}
+
+function buildSearchQuery(topicName: string, keywords: string[]): string {
+  const parts = [topicName, ...keywords]
+  return parts.join(' ')
 }
 
 // ─── Queries ─────────────────────────────────────────────────────────────────
@@ -32,138 +50,189 @@ export async function getTodayRecommendations(userId: string): Promise<Recommend
   })
 }
 
-// ─── Generation ───────────────────────────────────────────────────────────────
-
-interface ServicePaper {
-  arxiv_id: string
-  title: string
-  authors: string[]
-  abstract: string
-  url: string
-  published_at: string | null
-  score: number
+/** Get the latest batch of recommendations for a specific topic. */
+export async function getLatestTopicRecommendations(
+  userId: string,
+  topicId: string
+): Promise<RecommendationFull[]> {
+  return db.recommendation.findMany({
+    where: {
+      userId,
+      topicId,
+      dismissed: false,
+      recommendedAt: { gte: todayUtcStart() },
+    },
+    include: { paper: true, topic: true },
+    orderBy: { recommendedAt: 'desc' },
+    take: 3,
+  })
 }
 
-/**
- * Generates recommendations for each of the user's topics (1 paper per topic).
- * Uses the Python recommender service when RECOMMENDER_SERVICE_URL is set,
- * otherwise falls back to searching arXiv directly and picking the latest paper.
- *
- * Throws 'NO_TOPICS' when the user has no topics configured.
- */
-export async function generateRecommendations(userId: string): Promise<RecommendationFull[]> {
-  const topics = await db.topic.findMany({ where: { userId } })
-  if (topics.length === 0) throw new Error('NO_TOPICS')
+// ─── Dedup ────────────────────────────────────────────────────────────────────
 
-  const rawUrl = process.env.RECOMMENDER_SERVICE_URL ?? ''
-  // Ignore localhost / empty URLs — those are local dev values that shouldn't reach production
-  const serviceUrl = rawUrl && !rawUrl.includes('localhost') && !rawUrl.includes('127.0.0.1') ? rawUrl : ''
-  const results: RecommendationFull[] = []
+/** Get all paper IDs the user has already saved or been recommended today. */
+async function getExcludedPaperIds(userId: string, topicId: string): Promise<Set<string>> {
+  const [userPapers, todayRecs] = await Promise.all([
+    // All papers in user's library
+    db.userPaper.findMany({
+      where: { userId },
+      select: { paper: { select: { semanticScholarId: true, arxivId: true } } },
+    }),
+    // All recommendations for this topic today
+    db.recommendation.findMany({
+      where: { userId, topicId, recommendedAt: { gte: todayUtcStart() } },
+      select: { paper: { select: { semanticScholarId: true, arxivId: true } } },
+    }),
+  ])
 
-  for (let i = 0; i < topics.length; i++) {
-    const topic = topics[i]
+  const ids = new Set<string>()
+  for (const up of userPapers) {
+    if (up.paper.semanticScholarId) ids.add(up.paper.semanticScholarId)
+    if (up.paper.arxivId) ids.add(up.paper.arxivId)
+  }
+  for (const r of todayRecs) {
+    if (r.paper.semanticScholarId) ids.add(r.paper.semanticScholarId)
+    if (r.paper.arxivId) ids.add(r.paper.arxivId)
+  }
+  return ids
+}
 
-    // Skip if already have a recommendation for this topic today
-    const alreadyToday = await db.recommendation.findMany({
-      where: { userId, topicId: topic.id, recommendedAt: { gte: todayUtcStart() } },
-      select: { paperId: true },
-    })
-    const alreadyPaperIds = new Set(alreadyToday.map((r) => r.paperId))
+function isExcluded(paper: SemanticScholarPaper, excludedIds: Set<string>): boolean {
+  if (excludedIds.has(paper.paperId)) return true
+  if (paper.externalIds?.ArXiv && excludedIds.has(paper.externalIds.ArXiv)) return true
+  return false
+}
 
-    if (serviceUrl) {
-      // ── Python service path ──────────────────────────────────────────────
-      const apiKey = process.env.RECOMMENDER_API_KEY ?? ''
-      let papers: ServicePaper[] = []
+// ─── Paper Upsert ─────────────────────────────────────────────────────────────
 
-      try {
-        const res = await fetch(`${serviceUrl}/recommend`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            user_id: userId,
-            topics: [{ name: topic.name, arxiv_category: topic.arxivCategory, keywords: topic.keywords }],
-            top_k: Math.min(alreadyToday.length + 5, 10),
-          }),
-          signal: AbortSignal.timeout(30_000),
-        })
+async function upsertPaper(sp: SemanticScholarPaper) {
+  // Try to find existing paper by semanticScholarId or arxivId
+  let paper = await db.paper.findUnique({ where: { semanticScholarId: sp.paperId } })
+  if (!paper && sp.externalIds?.ArXiv) {
+    paper = await db.paper.findUnique({ where: { arxivId: sp.externalIds.ArXiv } })
+  }
 
-        if (!res.ok) {
-          console.error(`[recommendations] service ${res.status} for topic ${topic.id}`)
-          continue
-        }
-
-        const data = (await res.json()) as { papers: ServicePaper[] }
-        papers = data.papers ?? []
-      } catch (err) {
-        console.error(`[recommendations] fetch failed for topic ${topic.id}:`, err)
-        continue
-      }
-
-      for (const p of papers) {
-        let paper = p.arxiv_id ? await db.paper.findUnique({ where: { arxivId: p.arxiv_id } }) : null
-        if (!paper) {
-          paper = await db.paper.create({
-            data: {
-              title: p.title,
-              authors: JSON.stringify(p.authors),
-              abstract: p.abstract,
-              url: p.url,
-              arxivId: p.arxiv_id || null,
-              publishedAt: p.published_at ? new Date(p.published_at) : null,
-            },
-          })
-        }
-        if (alreadyPaperIds.has(paper.id)) continue
-        const rec = await db.recommendation.create({
-          data: { userId, paperId: paper.id, topicId: topic.id, score: p.score },
-          include: { paper: true, topic: true },
-        })
-        results.push(rec)
-        break
-      }
-    } else {
-      // ── arXiv fallback (no Python service configured) ────────────────────
-      if (i > 0) await new Promise((r) => setTimeout(r, 3000)) // respect rate limit
-
-      let candidates
-      try {
-        // First try with keywords; if arXiv returns nothing (short/uncommon terms),
-        // fall back to category-only so we always get results.
-        candidates = await searchArxivPapers(topic.arxivCategory, topic.keywords as string[], 20)
-        if (candidates.length === 0) {
-          candidates = await searchArxivPapers(topic.arxivCategory, [], 20)
-        }
-      } catch (err) {
-        console.error(`[recommendations] arXiv search failed for topic ${topic.id}:`, err instanceof Error ? err.message : String(err))
-        continue
-      }
-
-      for (const c of candidates) {
-        let paper = await db.paper.findUnique({ where: { arxivId: c.arxivId } })
-        if (!paper) {
-          paper = await db.paper.create({
-            data: {
-              title: c.title,
-              authors: JSON.stringify(c.authors),
-              abstract: c.abstract,
-              url: c.url,
-              arxivId: c.arxivId,
-              publishedAt: c.publishedAt ? new Date(c.publishedAt) : null,
-            },
-          })
-        }
-        if (alreadyPaperIds.has(paper.id)) continue
-        const rec = await db.recommendation.create({
-          data: { userId, paperId: paper.id, topicId: topic.id, score: 0.5 },
-          include: { paper: true, topic: true },
-        })
-        results.push(rec)
-        break
-      }
+  if (paper) {
+    // Update with Semantic Scholar data if missing
+    if (!paper.semanticScholarId || !paper.citationCount) {
+      paper = await db.paper.update({
+        where: { id: paper.id },
+        data: {
+          semanticScholarId: sp.paperId,
+          year: sp.year,
+          citationCount: sp.citationCount,
+          venue: sp.venue,
+        },
+      })
     }
+    return paper
+  }
+
+  return db.paper.create({
+    data: {
+      title: sp.title,
+      authors: JSON.stringify(sp.authors.map((a) => a.name)),
+      abstract: sp.abstract ?? '',
+      url: sp.url,
+      arxivId: sp.externalIds?.ArXiv ?? null,
+      semanticScholarId: sp.paperId,
+      publishedAt: sp.publicationDate ? new Date(sp.publicationDate) : null,
+      year: sp.year,
+      citationCount: sp.citationCount,
+      venue: sp.venue,
+    },
+  })
+}
+
+// ─── Generation ───────────────────────────────────────────────────────────────
+
+/**
+ * Generate 3 recommendations (foundational, cutting_edge, transitional) for a single topic.
+ * Each call returns fresh results, deduped against user's library and today's prior recommendations.
+ *
+ * Throws 'NO_TOPICS' if topicId not found for the user.
+ */
+export async function generateRecommendations(
+  userId: string,
+  topicId: string
+): Promise<RecommendationFull[]> {
+  const topic = await db.topic.findFirst({ where: { id: topicId, userId } })
+  if (!topic) throw new Error('NO_TOPICS')
+
+  const excludedIds = await getExcludedPaperIds(userId, topicId)
+  const query = buildSearchQuery(topic.name, topic.keywords as string[])
+  const currentYear = new Date().getFullYear()
+
+  const results: RecommendationFull[] = []
+  const errors: string[] = []
+
+  // Search sequentially to avoid Semantic Scholar rate limits (no API key = 100 req/5min)
+  let foundationalCandidates: SemanticScholarPaper[] = []
+  let cuttingEdgeCandidates: SemanticScholarPaper[] = []
+  let transitionalCandidates: SemanticScholarPaper[] = []
+
+  try {
+    foundationalCandidates = await searchFoundationalPapers(query, currentYear)
+  } catch (err) {
+    errors.push(`经典基石搜索失败: ${err instanceof Error ? err.message : String(err)}`)
+  }
+
+  await new Promise((r) => setTimeout(r, 1500))
+
+  try {
+    cuttingEdgeCandidates = await searchCuttingEdgePapers(query, topic.arxivCategory, currentYear)
+  } catch (err) {
+    errors.push(`前沿顶会搜索失败: ${err instanceof Error ? err.message : String(err)}`)
+  }
+
+  await new Promise((r) => setTimeout(r, 1500))
+
+  try {
+    transitionalCandidates = await searchTransitionalPapers(query, currentYear)
+  } catch (err) {
+    errors.push(`中间过渡搜索失败: ${err instanceof Error ? err.message : String(err)}`)
+  }
+
+  const typeSearches: { type: PaperType; candidates: SemanticScholarPaper[] }[] = [
+    { type: 'foundational', candidates: foundationalCandidates },
+    { type: 'cutting_edge', candidates: cuttingEdgeCandidates },
+    { type: 'transitional', candidates: transitionalCandidates },
+  ]
+
+  for (const { type, candidates } of typeSearches) {
+    // Find the first candidate not in excluded set
+    const picked = candidates.find((c) => !isExcluded(c, excludedIds))
+    if (!picked) {
+      errors.push(`${PAPER_TYPE_LABELS[type]}：未找到符合条件的论文`)
+      continue
+    }
+
+    try {
+      const paper = await upsertPaper(picked)
+
+      // Add to excluded set to avoid duplicate across types
+      excludedIds.add(picked.paperId)
+      if (picked.externalIds?.ArXiv) excludedIds.add(picked.externalIds.ArXiv)
+
+      const rec = await db.recommendation.create({
+        data: {
+          userId,
+          paperId: paper.id,
+          topicId: topic.id,
+          score: Math.min((picked.citationCount ?? 0) / 1000, 1.0),
+          paperType: type,
+        },
+        include: { paper: true, topic: true },
+      })
+      results.push(rec)
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('Unique constraint')) continue
+      errors.push(`${PAPER_TYPE_LABELS[type]}保存失败: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+
+  if (results.length === 0 && errors.length > 0) {
+    throw new Error(errors.join('; '))
   }
 
   return results

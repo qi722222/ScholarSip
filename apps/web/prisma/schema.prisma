@@ -72,15 +72,19 @@ model User {
 }
 
 model Paper {
-  id          String    @id @default(cuid())
-  title       String
+  id                 String    @id @default(cuid())
+  title              String
   /// JSON array of author names, e.g. ["Alice", "Bob"]
-  authors     String
-  abstract    String
-  arxivId     String?   @unique
-  url         String
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
+  authors            String
+  abstract           String
+  arxivId            String?   @unique
+  semanticScholarId  String?   @unique
+  url                String
+  publishedAt        DateTime?
+  year               Int?
+  citationCount      Int?
+  venue              String?
+  createdAt          DateTime  @default(now())
 
   userPapers      UserPaper[]
   recommendations Recommendation[]
@@ -133,6 +137,8 @@ model Recommendation {
   isRead        Boolean  @default(false)
   dismissed     Boolean  @default(false)
   aiReasoning   String?
+  /// Paper type: foundational, cutting_edge, transitional
+  paperType     String?
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   paper Paper @relation(fields: [paperId], references: [id], onDelete: Cascade)

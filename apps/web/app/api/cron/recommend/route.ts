@@ -8,77 +8,47 @@ import type { RecommendationFull } from '@/lib/recommendations'
  * GET /api/cron/recommend
  *
  * Triggered daily at UTC 00:00 by Vercel Cron.
- * Authentication: Bearer token matched against CRON_SECRET env var.
- *
- * For each user that has at least one Topic configured:
- *   1. Calls the Python recommender service (per topic).
- *   2. Persists Recommendation rows in the database.
- *   3. Optionally sends an email notification via Resend.
- *
- * Returns a JSON summary of results.
+ * For each user with topics: generates 3 recommendations per topic via Semantic Scholar.
  */
 
-// Allow up to 5 minutes for this route (Vercel Pro / cron routes support 300 s)
 export const maxDuration = 300
 export const dynamic = 'force-dynamic'
 
-// ─── Auth ─────────────────────────────────────────────────────────────────────
-
 function isAuthorised(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET
-
   if (!secret) {
-    // No secret configured → allow only in development to avoid accidental exposure
     if (process.env.NODE_ENV === 'production') {
       console.warn('[cron] CRON_SECRET is not set in production — rejecting request')
       return false
     }
-    console.warn('[cron] CRON_SECRET not set; allowing request in development mode')
     return true
   }
-
   const auth = req.headers.get('authorization')
   return auth === `Bearer ${secret}`
 }
-
-// ─── Handler ──────────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest) {
   if (!isAuthorised(req)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  // Verify the recommender service is configured before doing any DB work
-  if (!process.env.RECOMMENDER_SERVICE_URL) {
-    console.error('[cron] RECOMMENDER_SERVICE_URL is not configured')
-    return NextResponse.json(
-      { error: 'Recommender service not configured', code: 'SERVICE_UNAVAILABLE' },
-      { status: 503 }
-    )
-  }
-
   const startedAt = Date.now()
   console.log('[cron] Daily recommendation run started at', new Date().toISOString())
 
-  // ── 1. Find all users with at least one topic ──────────────────────────────
   const users = await db.user.findMany({
     where: { topics: { some: {} } },
-    select: { id: true, email: true, name: true },
+    select: { id: true, email: true, name: true, topics: { select: { id: true } } },
   })
 
   console.log(`[cron] Found ${users.length} user(s) with topics`)
 
   if (users.length === 0) {
     return NextResponse.json({
-      processed: 0,
-      succeeded: 0,
-      failed: 0,
-      emailsSent: 0,
+      processed: 0, succeeded: 0, failed: 0, emailsSent: 0,
       durationMs: Date.now() - startedAt,
     })
   }
 
-  // ── 2. Generate recommendations per user ───────────────────────────────────
   const summary = {
     processed: users.length,
     succeeded: 0,
@@ -88,41 +58,39 @@ export async function GET(req: NextRequest) {
   }
 
   for (const user of users) {
-    let recs: RecommendationFull[] = []
+    const allRecs: RecommendationFull[] = []
 
-    try {
-      recs = await generateRecommendations(user.id)
-      summary.succeeded++
-      console.log(
-        `[cron] user=${user.id}  generated=${recs.length} recommendations`
-      )
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      // NO_TOPICS should not occur since we filtered above, but handle gracefully
-      if (msg === 'NO_TOPICS') {
-        summary.succeeded++ // not a real failure
-        continue
+    for (const topic of user.topics) {
+      try {
+        const recs = await generateRecommendations(user.id, topic.id)
+        allRecs.push(...recs)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (msg !== 'NO_TOPICS') {
+          summary.errors.push(`user=${user.id} topic=${topic.id}: ${msg}`)
+        }
       }
-      summary.failed++
-      summary.errors.push(`user=${user.id}: ${msg}`)
-      console.error(`[cron] Failed for user=${user.id}:`, err)
-      continue
     }
 
-    // ── 3. Email notification (optional) ──────────────────────────────────
-    if (recs.length > 0 && user.email) {
+    if (allRecs.length > 0) {
+      summary.succeeded++
+      console.log(`[cron] user=${user.id}  generated=${allRecs.length} recommendations`)
+    } else {
+      summary.failed++
+    }
+
+    // Email notification (optional)
+    if (allRecs.length > 0 && user.email) {
       try {
         const sent = await sendRecommendationEmail({
           to: user.email,
           userName: user.name ?? undefined,
-          recommendations: recs,
+          recommendations: allRecs,
         })
         if (sent) {
           summary.emailsSent++
-          console.log(`[cron] Email sent to user=${user.id}`)
         }
       } catch (err) {
-        // Email failure is non-fatal — log and continue
         console.error(`[cron] Email failed for user=${user.id}:`, err)
       }
     }

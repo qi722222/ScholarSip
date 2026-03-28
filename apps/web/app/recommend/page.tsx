@@ -1,14 +1,13 @@
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { Sparkles, Settings, Layers } from 'lucide-react'
+import Link from 'next/link'
 import { auth } from '@/auth'
-import { getTodayRecommendations } from '@/lib/recommendations'
 import { getUserTopics } from '@/lib/topics'
+import { getTodayRecommendations } from '@/lib/recommendations'
 import { AppShell } from '@/components/layout/app-shell'
-import { RecommendationList } from '@/components/recommendations/recommendation-list'
-import { GenerateButton } from '@/components/recommendations/generate-button'
 import { AiSettingsCard } from '@/components/settings/ai-settings-card'
 import { Button } from '@/components/ui/button'
+import { RecommendClient } from './recommend-client'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,9 +15,9 @@ export default async function RecommendPage() {
   const session = await auth()
   if (!session) redirect('/login')
 
-  const [recommendations, topics] = await Promise.all([
-    getTodayRecommendations(session.user.id),
+  const [topics, todayRecs] = await Promise.all([
     getUserTopics(session.user.id),
+    getTodayRecommendations(session.user.id),
   ])
 
   const today = new Date().toLocaleDateString('zh-CN', {
@@ -40,15 +39,12 @@ export default async function RecommendPage() {
             <p className="mt-0.5 text-sm text-muted-foreground">{today}</p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/settings/topics">
-                <Settings className="mr-1.5 h-3.5 w-3.5" />
-                管理领域
-              </Link>
-            </Button>
-            <GenerateButton hasTopics={topics.length > 0} />
-          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/settings/topics">
+              <Settings className="mr-1.5 h-3.5 w-3.5" />
+              管理领域
+            </Link>
+          </Button>
         </div>
 
         {/* No topics → prompt to set up */}
@@ -66,21 +62,15 @@ export default async function RecommendPage() {
               </Link>
             </Button>
           </div>
-        ) : recommendations.length === 0 ? (
-          /* Has topics but no recs yet today */
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-20 text-center">
-            <Sparkles className="mb-3 h-10 w-10 text-muted-foreground/50" />
-            <p className="font-medium">今天还没有推荐</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              点击「生成今日推荐」，系统会从 arXiv 抓取最新论文并为你排序
-            </p>
-            <div className="mt-4">
-              <GenerateButton hasTopics />
-            </div>
-          </div>
         ) : (
-          /* Show recommendations */
-          <RecommendationList initialRecommendations={recommendations} />
+          <RecommendClient
+            topics={topics.map((t) => ({
+              id: t.id,
+              name: t.name,
+              arxivCategory: t.arxivCategory,
+            }))}
+            initialRecommendations={todayRecs}
+          />
         )}
 
         {/* AI Recommendation Settings */}

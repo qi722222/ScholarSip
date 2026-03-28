@@ -26,6 +26,24 @@ const PROVIDER_LABELS: Record<Provider, string> = {
   custom: '自定义（兼容 OpenAI 格式）',
 }
 
+const PROVIDER_MODELS: Record<Exclude<Provider, 'custom'>, { value: string; label: string }[]> = {
+  openai: [
+    { value: 'gpt-4o-mini', label: 'GPT-4o Mini' },
+    { value: 'gpt-4o', label: 'GPT-4o' },
+    { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini' },
+    { value: 'gpt-4.1', label: 'GPT-4.1' },
+  ],
+  anthropic: [
+    { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+    { value: 'claude-sonnet-4-5-20250514', label: 'Claude Sonnet 4.5' },
+  ],
+  gemini: [
+    { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
+    { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+    { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+  ],
+}
+
 const DEFAULT_SETTINGS: AiSettings = {
   useAI: false,
   provider: 'openai',
@@ -85,7 +103,7 @@ export function AiSettingsCard() {
             <select
               id="ai-provider"
               value={settings.provider}
-              onChange={(e) => update({ provider: e.target.value as Provider })}
+              onChange={(e) => update({ provider: e.target.value as Provider, model: '' })}
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               {(Object.keys(PROVIDER_LABELS) as Provider[]).map((p) => (
@@ -117,24 +135,27 @@ export function AiSettingsCard() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ai-model">
-              模型名称
-              <span className="ml-1 text-xs text-muted-foreground">（可选，留空使用默认）</span>
-            </Label>
-            <Input
-              id="ai-model"
-              placeholder={
-                settings.provider === 'openai'
-                  ? 'gpt-4o-mini'
-                  : settings.provider === 'anthropic'
-                    ? 'claude-haiku-4-5-20251001'
-                    : settings.provider === 'gemini'
-                      ? 'gemini-2.0-flash'
-                      : ''
-              }
-              value={settings.model}
-              onChange={(e) => update({ model: e.target.value })}
-            />
+            <Label htmlFor="ai-model">模型</Label>
+            {settings.provider !== 'custom' ? (
+              <select
+                id="ai-model"
+                value={settings.model || ''}
+                onChange={(e) => update({ model: e.target.value })}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="">默认</option>
+                {PROVIDER_MODELS[settings.provider].map((m) => (
+                  <option key={m.value} value={m.value}>{m.label}</option>
+                ))}
+              </select>
+            ) : (
+              <Input
+                id="ai-model"
+                placeholder="模型名称"
+                value={settings.model}
+                onChange={(e) => update({ model: e.target.value })}
+              />
+            )}
           </div>
 
           {settings.provider === 'custom' && (
