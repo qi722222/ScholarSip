@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const recommendations = await generateRecommendations(userId, topicId)
+    const recommendations = await generateRecommendations(userId, topicId === 'DEFAULT' ? 'DEFAULT' : topicId)
     return NextResponse.json({ recommendations })
   } catch (err) {
     if (err instanceof Error) {

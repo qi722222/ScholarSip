@@ -6,6 +6,7 @@ import {
   searchTransitionalPapers,
   type SemanticScholarPaper,
 } from './semantic-scholar'
+import { searchArxivPapers, type ArxivSearchResult } from './arxiv'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -144,6 +145,89 @@ async function upsertPaper(sp: SemanticScholarPaper) {
   })
 }
 
+// ─── arXiv Fallback ──────────────────────────────────────────────────────────
+
+function arxivPaperType(publishedAt: string | null, currentYear: number): PaperType {
+  if (!publishedAt) return 'transitional'
+  const year = new Date(publishedAt).getFullYear()
+  if (year <= currentYear - 5) return 'foundational'
+  if (year >= currentYear - 2) return 'cutting_edge'
+  return 'transitional'
+}
+
+/**
+ * arXiv fallback: one search call, distribute results into 3 types by year.
+ * Used when Semantic Scholar is rate-limited.
+ */
+async function generateFromArxiv(
+  userId: string,
+  topicId: string,
+  arxivCategory: string,
+  keywords: string[],
+  excludedIds: Set<string>,
+  currentYear: number
+): Promise<RecommendationFull[]> {
+  let candidates: ArxivSearchResult[] = []
+  try {
+    candidates = await searchArxivPapers(arxivCategory, keywords, 50)
+    if (candidates.length === 0) {
+      candidates = await searchArxivPapers(arxivCategory, [], 50)
+    }
+  } catch {
+    return []
+  }
+
+  // Group by type based on publication year
+  const byType: Record<PaperType, ArxivSearchResult[]> = {
+    foundational: [],
+    cutting_edge: [],
+    transitional: [],
+  }
+  for (const c of candidates) {
+    byType[arxivPaperType(c.publishedAt, currentYear)].push(c)
+  }
+
+  // If a type has no papers, redistribute from others
+  const order: PaperType[] = ['foundational', 'cutting_edge', 'transitional']
+  const results: RecommendationFull[] = []
+
+  for (const type of order) {
+    // Try this type first, then fall back to any remaining candidate
+    const pool = byType[type].length > 0 ? byType[type] : candidates
+    const picked = pool.find((c) => !excludedIds.has(c.arxivId))
+    if (!picked) continue
+
+    try {
+      let paper = await db.paper.findUnique({ where: { arxivId: picked.arxivId } })
+      if (!paper) {
+        paper = await db.paper.create({
+          data: {
+            title: picked.title,
+            authors: JSON.stringify(picked.authors),
+            abstract: picked.abstract,
+            url: picked.url,
+            arxivId: picked.arxivId,
+            publishedAt: picked.publishedAt ? new Date(picked.publishedAt) : null,
+            year: picked.publishedAt ? new Date(picked.publishedAt).getFullYear() : null,
+          },
+        })
+      }
+      excludedIds.add(picked.arxivId)
+      if (paper.semanticScholarId) excludedIds.add(paper.semanticScholarId)
+
+      const rec = await db.recommendation.create({
+        data: { userId, paperId: paper.id, topicId, score: 0.5, paperType: type },
+        include: { paper: true, topic: true },
+      })
+      results.push(rec)
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('Unique constraint')) continue
+    }
+  }
+
+  return results
+}
+
 // ─── Generation ───────────────────────────────────────────────────────────────
 
 /**
@@ -152,87 +236,112 @@ async function upsertPaper(sp: SemanticScholarPaper) {
  *
  * Throws 'NO_TOPICS' if topicId not found for the user.
  */
+// Default topic used when user has no topics configured
+const DEFAULT_TOPIC = {
+  id: 'DEFAULT',
+  name: 'Deep Learning & AI',
+  arxivCategory: 'cs.LG',
+  keywords: ['deep learning', 'machine learning', 'neural network'],
+}
+
 export async function generateRecommendations(
   userId: string,
   topicId: string
 ): Promise<RecommendationFull[]> {
-  const topic = await db.topic.findFirst({ where: { id: topicId, userId } })
-  if (!topic) throw new Error('NO_TOPICS')
+  // Support a special DEFAULT topic for users who haven't set up topics yet
+  const isDefault = topicId === 'DEFAULT'
+  let dbTopic
+  if (isDefault) {
+    // Find or create a system default topic for this user
+    dbTopic = await db.topic.findFirst({
+      where: { userId, name: DEFAULT_TOPIC.name, arxivCategory: DEFAULT_TOPIC.arxivCategory },
+    })
+    if (!dbTopic) {
+      dbTopic = await db.topic.create({
+        data: {
+          userId,
+          name: DEFAULT_TOPIC.name,
+          arxivCategory: DEFAULT_TOPIC.arxivCategory,
+          keywords: JSON.stringify(DEFAULT_TOPIC.keywords),
+        },
+      })
+    }
+  } else {
+    dbTopic = await db.topic.findFirst({ where: { id: topicId, userId } })
+  }
+  if (!dbTopic) throw new Error('NO_TOPICS')
 
-  const excludedIds = await getExcludedPaperIds(userId, topicId)
+  const topic = isDefault
+    ? { ...dbTopic, keywords: DEFAULT_TOPIC.keywords }
+    : { ...dbTopic, keywords: dbTopic.keywords as string[] }
+
+  const excludedIds = await getExcludedPaperIds(userId, dbTopic.id)
   const query = buildSearchQuery(topic.name, topic.keywords as string[])
   const currentYear = new Date().getFullYear()
 
   const results: RecommendationFull[] = []
-  const errors: string[] = []
 
-  // Search sequentially to avoid Semantic Scholar rate limits (no API key = 100 req/5min)
+  // ── Try Semantic Scholar first ──────────────────────────────────────────────
+  let ssSucceeded = false
   let foundationalCandidates: SemanticScholarPaper[] = []
   let cuttingEdgeCandidates: SemanticScholarPaper[] = []
   let transitionalCandidates: SemanticScholarPaper[] = []
 
   try {
     foundationalCandidates = await searchFoundationalPapers(query, currentYear)
-  } catch (err) {
-    errors.push(`经典基石搜索失败: ${err instanceof Error ? err.message : String(err)}`)
-  }
-
-  await new Promise((r) => setTimeout(r, 1500))
-
-  try {
+    await new Promise((r) => setTimeout(r, 2000))
     cuttingEdgeCandidates = await searchCuttingEdgePapers(query, topic.arxivCategory, currentYear)
-  } catch (err) {
-    errors.push(`前沿顶会搜索失败: ${err instanceof Error ? err.message : String(err)}`)
-  }
-
-  await new Promise((r) => setTimeout(r, 1500))
-
-  try {
+    await new Promise((r) => setTimeout(r, 2000))
     transitionalCandidates = await searchTransitionalPapers(query, currentYear)
-  } catch (err) {
-    errors.push(`中间过渡搜索失败: ${err instanceof Error ? err.message : String(err)}`)
+    ssSucceeded = true
+  } catch {
+    // Semantic Scholar failed (likely rate limit) — fall back to arXiv
   }
 
-  const typeSearches: { type: PaperType; candidates: SemanticScholarPaper[] }[] = [
-    { type: 'foundational', candidates: foundationalCandidates },
-    { type: 'cutting_edge', candidates: cuttingEdgeCandidates },
-    { type: 'transitional', candidates: transitionalCandidates },
-  ]
+  if (ssSucceeded) {
+    const typeSearches: { type: PaperType; candidates: SemanticScholarPaper[] }[] = [
+      { type: 'foundational', candidates: foundationalCandidates },
+      { type: 'cutting_edge', candidates: cuttingEdgeCandidates },
+      { type: 'transitional', candidates: transitionalCandidates },
+    ]
 
-  for (const { type, candidates } of typeSearches) {
-    // Find the first candidate not in excluded set
-    const picked = candidates.find((c) => !isExcluded(c, excludedIds))
-    if (!picked) {
-      errors.push(`${PAPER_TYPE_LABELS[type]}：未找到符合条件的论文`)
-      continue
-    }
+    for (const { type, candidates } of typeSearches) {
+      const picked = candidates.find((c) => !isExcluded(c, excludedIds))
+      if (!picked) continue
 
-    try {
-      const paper = await upsertPaper(picked)
+      try {
+        const paper = await upsertPaper(picked)
+        excludedIds.add(picked.paperId)
+        if (picked.externalIds?.ArXiv) excludedIds.add(picked.externalIds.ArXiv)
 
-      // Add to excluded set to avoid duplicate across types
-      excludedIds.add(picked.paperId)
-      if (picked.externalIds?.ArXiv) excludedIds.add(picked.externalIds.ArXiv)
-
-      const rec = await db.recommendation.create({
-        data: {
-          userId,
-          paperId: paper.id,
-          topicId: topic.id,
-          score: Math.min((picked.citationCount ?? 0) / 1000, 1.0),
-          paperType: type,
-        },
-        include: { paper: true, topic: true },
-      })
-      results.push(rec)
-    } catch (err) {
-      if (err instanceof Error && err.message.includes('Unique constraint')) continue
-      errors.push(`${PAPER_TYPE_LABELS[type]}保存失败: ${err instanceof Error ? err.message : String(err)}`)
+        const rec = await db.recommendation.create({
+          data: {
+            userId,
+            paperId: paper.id,
+            topicId: dbTopic.id,
+            score: Math.min((picked.citationCount ?? 0) / 1000, 1.0),
+            paperType: type,
+          },
+          include: { paper: true, topic: true },
+        })
+        results.push(rec)
+      } catch (err) {
+        if (err instanceof Error && err.message.includes('Unique constraint')) continue
+      }
     }
   }
 
-  if (results.length === 0 && errors.length > 0) {
-    throw new Error(errors.join('; '))
+  // ── arXiv fallback if Semantic Scholar failed or returned nothing ───────────
+  if (results.length === 0) {
+    const arxivResults = await generateFromArxiv(
+      userId,
+      dbTopic.id,
+      topic.arxivCategory,
+      topic.keywords as string[],
+      excludedIds,
+      currentYear
+    )
+    results.push(...arxivResults)
   }
 
   return results

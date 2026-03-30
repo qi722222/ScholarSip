@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { Sparkles, Settings, Layers } from 'lucide-react'
+import { Sparkles, Settings } from 'lucide-react'
 import Link from 'next/link'
 import { auth } from '@/auth'
 import { getUserTopics } from '@/lib/topics'
@@ -26,6 +26,8 @@ export default async function RecommendPage() {
     day: 'numeric',
   })
 
+  const hasTopics = topics.length > 0
+
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl space-y-6">
@@ -47,34 +49,39 @@ export default async function RecommendPage() {
           </Button>
         </div>
 
-        {/* No topics → prompt to set up */}
-        {topics.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-20 text-center">
-            <Layers className="mb-3 h-10 w-10 text-muted-foreground/50" />
-            <p className="font-medium">还没有设置关注领域</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              先添加至少一个领域，推荐系统才能开始为你工作
-            </p>
-            <Button asChild className="mt-4">
+        {/* Guidance banner when no topics configured */}
+        {!hasTopics && (
+          <div className="flex items-start justify-between gap-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-900/20">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+                💡 当前显示的是通用 CS/AI 推荐
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                设置你的关注领域后，系统将根据你的兴趣精准推荐
+              </p>
+            </div>
+            <Button size="sm" variant="outline" className="shrink-0 border-amber-300 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:text-amber-200" asChild>
               <Link href="/settings/topics">
-                <Settings className="mr-1.5 h-4 w-4" />
-                设置关注领域
+                <Settings className="mr-1.5 h-3.5 w-3.5" />
+                去设置
               </Link>
             </Button>
           </div>
-        ) : (
-          <RecommendClient
-            topics={topics.map((t) => ({
-              id: t.id,
-              name: t.name,
-              arxivCategory: t.arxivCategory,
-            }))}
-            initialRecommendations={todayRecs}
-          />
         )}
 
+        {/* Recommend client — always shown */}
+        <RecommendClient
+          topics={topics.map((t) => ({
+            id: t.id,
+            name: t.name,
+            arxivCategory: t.arxivCategory,
+          }))}
+          initialRecommendations={todayRecs}
+          hasTopics={hasTopics}
+        />
+
         {/* AI Recommendation Settings */}
-        {topics.length > 0 && <AiSettingsCard />}
+        <AiSettingsCard />
       </div>
     </AppShell>
   )

@@ -67,7 +67,12 @@ export function GenerateButton({ topicId, disabled, onResult, onError }: Generat
         })
       }
 
-      const data = (await res.json()) as { error?: string; errors?: string[]; recommendations?: unknown[] }
+      let data: { error?: string; errors?: string[]; recommendations?: unknown[] }
+      try {
+        data = (await res.json()) as typeof data
+      } catch {
+        throw new Error(res.status === 504 ? '生成超时，请稍后重试' : '服务器错误，请稍后重试')
+      }
       if (!res.ok) throw new Error(data.error ?? '生成失败')
 
       if (data.recommendations && data.recommendations.length > 0) {

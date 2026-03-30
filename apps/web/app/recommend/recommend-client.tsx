@@ -16,12 +16,18 @@ interface Topic {
 interface RecommendClientProps {
   topics: Topic[]
   initialRecommendations: RecommendationFull[]
+  hasTopics: boolean
 }
 
-export function RecommendClient({ topics, initialRecommendations }: RecommendClientProps) {
-  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(
-    topics.length === 1 ? topics[0].id : null
-  )
+export function RecommendClient({ topics, initialRecommendations, hasTopics }: RecommendClientProps) {
+  // When no topics set, auto-select the DEFAULT topic
+  const defaultSelectedId = !hasTopics
+    ? 'DEFAULT'
+    : topics.length === 1
+      ? topics[0].id
+      : null
+
+  const [selectedTopicId, setSelectedTopicId] = useState<string | null>(defaultSelectedId)
   const [recommendations, setRecommendations] = useState<RecommendationFull[]>(initialRecommendations)
   const [error, setError] = useState<string | null>(null)
   const [hasGenerated, setHasGenerated] = useState(initialRecommendations.length > 0)
@@ -44,11 +50,21 @@ export function RecommendClient({ topics, initialRecommendations }: RecommendCli
     <div className="space-y-6">
       {/* Topic selector + generate button */}
       <div className="space-y-4">
-        <TopicSelector
-          topics={topics}
-          selectedId={selectedTopicId}
-          onSelect={setSelectedTopicId}
-        />
+        {hasTopics ? (
+          <TopicSelector
+            topics={topics}
+            selectedId={selectedTopicId}
+            onSelect={setSelectedTopicId}
+          />
+        ) : (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted px-3 py-1 text-xs font-medium">
+              Deep Learning & AI
+              <span className="opacity-60">cs.LG</span>
+            </span>
+            <span>（默认话题）</span>
+          </div>
+        )}
 
         <div className="flex items-center gap-3">
           <GenerateButton
@@ -56,7 +72,7 @@ export function RecommendClient({ topics, initialRecommendations }: RecommendCli
             onResult={handleResult}
             onError={handleError}
           />
-          {!selectedTopicId && topics.length > 1 && (
+          {hasTopics && !selectedTopicId && topics.length > 1 && (
             <span className="text-sm text-muted-foreground">请先选择一个领域</span>
           )}
         </div>
@@ -87,9 +103,9 @@ export function RecommendClient({ topics, initialRecommendations }: RecommendCli
       ) : (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-20 text-center">
           <Sparkles className="mb-3 h-10 w-10 text-muted-foreground/50" />
-          <p className="font-medium">选择领域并生成推荐</p>
+          <p className="font-medium">点击「生成推荐」获取论文</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            系统将从 Semantic Scholar 为你推荐三种不同类型的论文：经典基石、前沿顶会、中间过渡
+            系统将推荐三种类型的论文：经典基石、前沿顶会、中间过渡
           </p>
         </div>
       )}

@@ -231,13 +231,40 @@ export async function POST(req: NextRequest) {
     baseUrl: typeof baseUrl === 'string' && baseUrl.trim() ? baseUrl.trim() : undefined,
   }
 
-  const topic = await db.topic.findFirst({ where: { id: topicId, userId } })
-  if (!topic) {
+  const DEFAULT_TOPIC_DEF = {
+    name: 'Deep Learning & AI',
+    arxivCategory: 'cs.LG',
+    keywords: ['deep learning', 'machine learning', 'neural network'],
+  }
+  const isDefault = topicId === 'DEFAULT'
+
+  let dbTopic
+  if (isDefault) {
+    dbTopic = await db.topic.findFirst({
+      where: { userId, name: DEFAULT_TOPIC_DEF.name, arxivCategory: DEFAULT_TOPIC_DEF.arxivCategory },
+    })
+    if (!dbTopic) {
+      dbTopic = await db.topic.create({
+        data: {
+          userId,
+          name: DEFAULT_TOPIC_DEF.name,
+          arxivCategory: DEFAULT_TOPIC_DEF.arxivCategory,
+          keywords: JSON.stringify(DEFAULT_TOPIC_DEF.keywords),
+        },
+      })
+    }
+  } else {
+    dbTopic = await db.topic.findFirst({ where: { id: topicId, userId } })
+  }
+  if (!dbTopic) {
     return NextResponse.json({ error: '关注领域不存在', code: 'NO_TOPICS' }, { status: 400 })
   }
 
-  const excludedIds = await getExcludedIds(userId, topicId)
-  const query = `${topic.name} ${(topic.keywords as string[]).join(' ')}`
+  const topicKeywords = isDefault ? DEFAULT_TOPIC_DEF.keywords : (dbTopic.keywords as string[])
+  const topicCategory = isDefault ? DEFAULT_TOPIC_DEF.arxivCategory : dbTopic.arxivCategory
+
+  const excludedIds = await getExcludedIds(userId, dbTopic.id)
+  const query = `${dbTopic.name} ${topicKeywords.join(' ')}`
   const currentYear = new Date().getFullYear()
 
   const results: RecommendationFull[] = []
@@ -254,15 +281,15 @@ export async function POST(req: NextRequest) {
     errors.push(`经典基石搜索失败: ${err instanceof Error ? err.message : String(err)}`)
   }
 
-  await new Promise((r) => setTimeout(r, 1500))
+  await new Promise((r) => setTimeout(r, 2000))
 
   try {
-    cuttingCandidates = await searchCuttingEdgePapers(query, topic.arxivCategory, currentYear)
+    cuttingCandidates = await searchCuttingEdgePapers(query, topicCategory, currentYear)
   } catch (err) {
     errors.push(`前沿顶会搜索失败: ${err instanceof Error ? err.message : String(err)}`)
   }
 
-  await new Promise((r) => setTimeout(r, 1500))
+  await new Promise((r) => setTimeout(r, 2000))
 
   try {
     transCandidates = await searchTransitionalPapers(query, currentYear)
@@ -287,7 +314,7 @@ export async function POST(req: NextRequest) {
 
     // Try AI pick, fall back to first candidate
     try {
-      const aiResult = await aiPickFromCandidates(topic.name, type, candidates, aiConfig)
+      const aiResult = await aiPickFromCandidates(dbTopic.name, type, candidates, aiConfig)
       pickedPaper = candidates.find((c) => c.paperId === aiResult.paperId)
       reasoning = aiResult.reasoning
     } catch (err) {
@@ -309,7 +336,7 @@ export async function POST(req: NextRequest) {
         data: {
           userId,
           paperId: paper.id,
-          topicId: topic.id,
+          topicId: dbTopic.id,
           score: Math.min((pickedPaper.citationCount ?? 0) / 1000, 1.0),
           paperType: type,
           aiReasoning: reasoning || null,

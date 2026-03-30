@@ -55,22 +55,17 @@ function buildHeaders(): Record<string, string> {
   return headers
 }
 
-async function fetchWithRetry(url: string, retries = 2): Promise<Response> {
+async function fetchWithRetry(url: string): Promise<Response> {
   const headers = buildHeaders()
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) })
-    if (res.status === 429 && attempt < retries) {
-      // Rate limited — wait and retry
-      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)))
-      continue
-    }
-    if (!res.ok) {
-      const body = await res.text().catch(() => '')
-      throw new Error(`Semantic Scholar API ${res.status}: ${body.slice(0, 200)}`)
-    }
-    return res
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(8_000) })
+  if (res.status === 429) {
+    throw new Error('Semantic Scholar 请求频率超限，请稍后重试或配置 API Key 以获得更高配额')
   }
-  throw new Error('Semantic Scholar API: max retries exceeded')
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw new Error(`Semantic Scholar API ${res.status}: ${body.slice(0, 200)}`)
+  }
+  return res
 }
 
 // ─── Search Functions ────────────────────────────────────────────────────────
