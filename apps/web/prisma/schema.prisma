@@ -69,6 +69,7 @@ model User {
   papers          UserPaper[]
   topics          Topic[]
   recommendations Recommendation[]
+  learningPaths   LearningPath[]
 }
 
 model Paper {
@@ -86,8 +87,9 @@ model Paper {
   venue              String?
   createdAt          DateTime  @default(now())
 
-  userPapers      UserPaper[]
-  recommendations Recommendation[]
+  userPapers         UserPaper[]
+  recommendations    Recommendation[]
+  learningPathPapers LearningPathPaper[]
 
   @@index([publishedAt(sort: Desc)])
 }
@@ -147,5 +149,41 @@ model Recommendation {
   @@unique([userId, paperId, topicId, recommendedAt])
   @@index([userId, recommendedAt(sort: Desc)])
   @@index([userId, dismissed, recommendedAt(sort: Desc)])
+}
+
+// ─── Learning Path ──────────────────────────────────────────────────────────
+
+model LearningPath {
+  id        String   @id @default(cuid())
+  userId    String
+  /// Research direction, e.g. "Video Inpainting", "Vision Transformer"
+  query     String
+  /// AI-generated overview of the field's evolution
+  summary   String
+  createdAt DateTime @default(now())
+
+  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  papers LearningPathPaper[]
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model LearningPathPaper {
+  id              String @id @default(cuid())
+  learningPathId  String
+  paperId         String
+  /// Position in the reading order (1-based)
+  orderIndex      Int
+  /// Role: foundational / breakthrough / improvement / sota
+  role            String
+  /// Whether this is on the main reading track or extended reading
+  isCore          Boolean @default(true)
+  /// One-sentence explanation of why to read this paper
+  reason          String
+
+  learningPath LearningPath @relation(fields: [learningPathId], references: [id], onDelete: Cascade)
+  paper        Paper        @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@index([learningPathId, orderIndex])
 }
 

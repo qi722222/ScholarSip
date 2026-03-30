@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BookOpen, Plus, Sparkles, Settings } from 'lucide-react'
+import { BookOpen, Plus, Sparkles, Settings, MapPin } from 'lucide-react'
 import { auth } from '@/auth'
 import { UserMenu } from '@/components/auth/user-menu'
 import { Button } from '@/components/ui/button'
@@ -25,6 +25,12 @@ export async function Navbar() {
             <Link href="/recommend">
               <Sparkles className="mr-1.5 h-3.5 w-3.5" />
               每日推荐
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/learning-path">
+              <MapPin className="mr-1.5 h-3.5 w-3.5" />
+              <span className="hidden md:inline">学习路径</span>
             </Link>
           </Button>
           <Button variant="ghost" size="sm" asChild>
