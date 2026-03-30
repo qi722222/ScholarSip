@@ -1,5 +1,6 @@
 import { db } from './db'
 import { searchPapers, type SemanticScholarPaper } from './semantic-scholar'
+import { searchArxivPapers, type ArxivSearchResult } from './arxiv'
 import { type AiConfig, type AiProvider } from './ai-recommender'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -59,15 +60,28 @@ interface AiPathResult {
   readingOrder: number[]
 }
 
+// Unified candidate type for both Semantic Scholar and arXiv papers
+interface UnifiedCandidate {
+  id: string // paperId (SS) or arxivId (arXiv)
+  source: 'ss' | 'arxiv'
+  title: string
+  year: number | null
+  citationCount: number | null
+  venue: string | null
+  abstract: string | null
+  ssPaper?: SemanticScholarPaper
+  arxivPaper?: ArxivSearchResult
+}
+
 function buildPathPrompt(
   query: string,
-  papers: SemanticScholarPaper[]
+  papers: UnifiedCandidate[]
 ): string {
   const paperList = papers
     .slice(0, 30)
     .map(
       (p, i) =>
-        `[${i + 1}] ID: ${p.paperId}\nTitle: ${p.title}\nYear: ${p.year ?? 'N/A'}\nCitations: ${p.citationCount ?? 0}\nVenue: ${p.venue ?? 'N/A'}\nAbstract: ${(p.abstract ?? '').slice(0, 300)}`
+        `[${i + 1}] ID: ${p.id}\nTitle: ${p.title}\nYear: ${p.year ?? 'N/A'}\nCitations: ${p.citationCount ?? 'N/A'}\nVenue: ${p.venue ?? 'N/A'}\nAbstract: ${(p.abstract ?? '').slice(0, 300)}`
     )
     .join('\n\n')
 
@@ -78,6 +92,7 @@ Below are ${Math.min(papers.length, 30)} candidate papers from this field. Selec
 ${paperList}
 
 For each selected paper, assign:
+- paperId: the exact ID string from the list above
 - orderIndex: reading order position (1-based)
 - role: one of "foundational" (field cornerstone), "breakthrough" (key innovation), "improvement" (method refinement), "sota" (current state-of-the-art)
 - isCore: true if on the main reading track, false if extended reading
@@ -189,6 +204,25 @@ async function upsertPaper(sp: SemanticScholarPaper) {
   })
 }
 
+// ─── arXiv Paper Upsert ──────────────────────────────────────────────────────
+
+async function upsertArxivPaper(ap: ArxivSearchResult) {
+  let paper = await db.paper.findUnique({ where: { arxivId: ap.arxivId } })
+  if (paper) return paper
+
+  return db.paper.create({
+    data: {
+      title: ap.title,
+      authors: JSON.stringify(ap.authors),
+      abstract: ap.abstract,
+      url: ap.url,
+      arxivId: ap.arxivId,
+      publishedAt: ap.publishedAt ? new Date(ap.publishedAt) : null,
+      year: ap.publishedAt ? new Date(ap.publishedAt).getFullYear() : null,
+    },
+  })
+}
+
 // ─── Generate Learning Path ───────────────────────────────────────────────────
 
 export async function generateLearningPath(
@@ -196,31 +230,64 @@ export async function generateLearningPath(
   query: string,
   config: AiConfig
 ): Promise<LearningPathFull> {
-  // 1. Search Semantic Scholar for papers in this field
-  const candidates = await searchPapers({
-    query,
-    limit: 50,
-  })
+  // 1. Try Semantic Scholar first, fall back to arXiv
+  let unified: UnifiedCandidate[] = []
 
-  if (candidates.length === 0) {
-    throw new Error('未找到相关论文，请尝试更换关键词')
+  try {
+    const ssCandidates = await searchPapers({ query, limit: 50 })
+    unified = ssCandidates.map((p) => ({
+      id: p.paperId,
+      source: 'ss' as const,
+      title: p.title,
+      year: p.year,
+      citationCount: p.citationCount,
+      venue: p.venue,
+      abstract: p.abstract,
+      ssPaper: p,
+    }))
+  } catch {
+    // Semantic Scholar failed (likely 429), fall back to arXiv
   }
 
-  // Sort by citation count to give AI the best candidates
-  candidates.sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
+  if (unified.length === 0) {
+    // arXiv fallback: use "cs.AI" as a broad category, with query as keywords
+    const keywords = query.split(/\s+/).filter((k) => k.length > 1)
+    try {
+      const arxivResults = await searchArxivPapers('cs.AI', keywords, 50)
+      unified = arxivResults.map((p) => ({
+        id: p.arxivId,
+        source: 'arxiv' as const,
+        title: p.title,
+        year: p.publishedAt ? new Date(p.publishedAt).getFullYear() : null,
+        citationCount: null,
+        venue: null,
+        abstract: p.abstract,
+        arxivPaper: p,
+      }))
+    } catch {
+      // Both sources failed
+    }
+  }
+
+  if (unified.length === 0) {
+    throw new Error('未找到相关论文，请尝试更换关键词或稍后重试')
+  }
+
+  // Sort by citation count (SS papers first since they have citations)
+  unified.sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
 
   // 2. Ask AI to select and arrange papers
-  const prompt = buildPathPrompt(query, candidates)
+  const prompt = buildPathPrompt(query, unified)
   const aiResult = await callAiForPath(prompt, config)
 
-  // 3. Match AI picks with actual Semantic Scholar papers, upsert to DB
-  const candidateMap = new Map(candidates.map((c) => [c.paperId, c]))
-  const validPicks: { aiPick: AiPathResult['papers'][0]; ssPaper: SemanticScholarPaper }[] = []
+  // 3. Match AI picks with actual candidates
+  const candidateMap = new Map(unified.map((c) => [c.id, c]))
 
+  const validPicks: { aiPick: AiPathResult['papers'][0]; candidate: UnifiedCandidate }[] = []
   for (const pick of aiResult.papers) {
-    const ssPaper = candidateMap.get(pick.paperId)
-    if (ssPaper) {
-      validPicks.push({ aiPick: pick, ssPaper })
+    const candidate = candidateMap.get(pick.paperId)
+    if (candidate) {
+      validPicks.push({ aiPick: pick, candidate })
     }
   }
 
@@ -240,8 +307,11 @@ export async function generateLearningPath(
   // 5. Upsert papers and create path entries
   const pathPapers: LearningPathPaperItem[] = []
 
-  for (const { aiPick, ssPaper } of validPicks) {
-    const paper = await upsertPaper(ssPaper)
+  for (const { aiPick, candidate } of validPicks) {
+    const paper = candidate.source === 'ss' && candidate.ssPaper
+      ? await upsertPaper(candidate.ssPaper)
+      : await upsertArxivPaper(candidate.arxivPaper!)
+
     await db.learningPathPaper.create({
       data: {
         learningPathId: learningPath.id,
