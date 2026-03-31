@@ -99,6 +99,31 @@ export async function searchArxivPapers(
   return parseArxivSearchResults(xml)
 }
 
+/**
+ * Search arXiv using free-text query across title + abstract (no category required).
+ * Better suited for broad research direction queries like "Video Inpainting".
+ */
+export async function searchArxivByText(
+  query: string,
+  maxResults = 50
+): Promise<ArxivSearchResult[]> {
+  const encoded = encodeURIComponent(query)
+  const url =
+    `https://export.arxiv.org/api/query` +
+    `?search_query=ti:${encoded}+OR+abs:${encoded}` +
+    `&sortBy=relevance&sortOrder=descending` +
+    `&max_results=${maxResults}`
+
+  const res = await fetch(url, {
+    headers: { 'User-Agent': process.env.ARXIV_USER_AGENT ?? 'ScholarSip/0.1.0' },
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (!res.ok) throw new Error(`arXiv search failed: ${res.status}`)
+
+  const xml = await res.text()
+  return parseArxivSearchResults(xml)
+}
+
 function parseArxivSearchResults(xml: string): ArxivSearchResult[] {
   const results: ArxivSearchResult[] = []
   const entryRe = /<entry>([\s\S]*?)<\/entry>/g

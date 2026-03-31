@@ -35,6 +35,9 @@ export async function POST(req: NextRequest) {
   if (typeof query !== 'string' || !query.trim()) {
     return NextResponse.json({ error: '请输入研究方向' }, { status: 400 })
   }
+  if (query.trim().length > 200) {
+    return NextResponse.json({ error: '研究方向描述过长，请精简到 200 字以内' }, { status: 400 })
+  }
   if (typeof provider !== 'string' || !VALID_PROVIDERS.has(provider)) {
     return NextResponse.json({ error: '请先配置 AI 设置' }, { status: 400 })
   }

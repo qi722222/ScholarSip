@@ -1,6 +1,6 @@
 import { db } from './db'
 import { searchPapers, type SemanticScholarPaper } from './semantic-scholar'
-import { searchArxivPapers, type ArxivSearchResult } from './arxiv'
+import { searchArxivByText, type ArxivSearchResult } from './arxiv'
 import { type AiConfig, type AiProvider } from './ai-recommender'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -223,50 +223,6 @@ async function upsertArxivPaper(ap: ArxivSearchResult) {
   })
 }
 
-// ─── arXiv Free-Text Search ──────────────────────────────────────────────────
-
-/**
- * Search arXiv using free-text query across title+abstract (no category required).
- * Better suited for research direction queries like "Video Inpainting".
- */
-async function searchArxivByText(query: string, maxResults = 50): Promise<ArxivSearchResult[]> {
-  const encoded = encodeURIComponent(query)
-  const url =
-    `https://export.arxiv.org/api/query` +
-    `?search_query=ti:${encoded}+OR+abs:${encoded}` +
-    `&sortBy=relevance&sortOrder=descending` +
-    `&max_results=${maxResults}`
-
-  const res = await fetch(url, {
-    headers: { 'User-Agent': process.env.ARXIV_USER_AGENT ?? 'ScholarSip/0.1.0' },
-    signal: AbortSignal.timeout(10_000),
-  })
-  if (!res.ok) throw new Error(`arXiv search failed: ${res.status}`)
-
-  const xml = await res.text()
-  // Reuse the same XML parser from arxiv.ts via inline parsing
-  const results: ArxivSearchResult[] = []
-  const entryRe = /<entry>([\s\S]*?)<\/entry>/g
-  let match: RegExpExecArray | null
-  while ((match = entryRe.exec(xml)) !== null) {
-    const entry = match[1]
-    const idMatch = entry.match(/<id>.*\/abs\/([^<v]+)/)
-    if (!idMatch) continue
-    const arxivId = idMatch[1].trim()
-    const title = (entry.match(/<title[^>]*>([\s\S]*?)<\/title>/))?.[1]?.replace(/\s+/g, ' ').trim() ?? ''
-    const abstract = (entry.match(/<summary[^>]*>([\s\S]*?)<\/summary>/))?.[1]?.replace(/\s+/g, ' ').trim() ?? ''
-    const publishedRaw = (entry.match(/<published>([\s\S]*?)<\/published>/))?.[1]?.trim() ?? ''
-    const authors: string[] = []
-    const authorRe = /<author>\s*<name>([\s\S]*?)<\/name>/g
-    let am: RegExpExecArray | null
-    while ((am = authorRe.exec(entry)) !== null) authors.push(am[1].trim())
-    if (title && abstract) {
-      results.push({ arxivId, title, authors, abstract, url: `https://arxiv.org/abs/${arxivId}`, publishedAt: publishedRaw || null })
-    }
-  }
-  return results
-}
-
 // ─── Generate Learning Path ───────────────────────────────────────────────────
 
 export async function generateLearningPath(
@@ -289,8 +245,8 @@ export async function generateLearningPath(
       abstract: p.abstract,
       ssPaper: p,
     }))
-  } catch {
-    // Semantic Scholar failed (likely 429), fall back to arXiv
+  } catch (err) {
+    console.warn('[learning-path] Semantic Scholar 搜索失败，切换 arXiv:', err instanceof Error ? err.message : err)
   }
 
   if (unified.length === 0) {
@@ -307,8 +263,8 @@ export async function generateLearningPath(
         abstract: p.abstract,
         arxivPaper: p,
       }))
-    } catch {
-      // Both sources failed
+    } catch (err) {
+      console.warn('[learning-path] arXiv 搜索也失败:', err instanceof Error ? err.message : err)
     }
   }
 
